@@ -3,8 +3,8 @@
  */
 (function () {
   const CARD_TYPE = 'tesla-style-energy-flow';
-  // Keep dashboards that already use the earlier fork name.
-  const CARD_ALIASES = Object.freeze(['benjamin-energy-flow']);
+  // Extra element names so older dashboards keep working.
+  const CARD_ALIASES = Object.freeze(['flexit-tesla-style-energy-flow', 'benjamin-energy-flow']);
   const FLOW_MIN_W = 50;
   const EDITOR_UPDATE_DEBOUNCE_MS = 500;
   const EDITOR_ENTITY_DOMAINS = new Set(['sensor', 'switch', 'binary_sensor', 'device_tracker', 'person', 'input_boolean', 'weather', 'sun']);
