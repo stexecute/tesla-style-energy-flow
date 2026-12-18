@@ -1,46 +1,31 @@
 # Tesla Style Energy Flow
 
-Custom Home Assistant Lovelace card for energy flows on a house scene, with dynamic weather/day-night backgrounds and EV-aware layout switching.
+A Home Assistant Lovelace card that draws live energy flow on a picture of a house. The background changes with the weather, with day and night, and with whether a car is home and charging. The wires, the labels, and the picture can all be moved to fit your house. It is meant to be used with pictures of your own home, not only the sample that ships with the card. How to generate that set of pictures is in [Generating custom images](#generating-custom-images).
 
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=stexecute&repository=tesla-style-energy-flow&category=dashboard)
 
-![Tesla Style Energy Flow single EV day](docs/screenshots/08-single-ev-day-clear.png)
+![Tesla Style Energy Flow single EV day](docs/screenshots/house-day-clear-charging.png)
 
-[Features](#features) • [Installation](#installation) • [Usage](#usage) • [Heat pump](#heat-pump) • [Troubleshooting](#troubleshooting) • [Screenshots](#screenshots) • [Files](#files) • [License](#license)
+[Features](#features) • [Installation](#installation) • [Usage](#usage) • [Set the card up for your house](#set-the-card-up-for-your-house) • [Heat pump](#heat-pump) • [Troubleshooting](#troubleshooting) • [Screenshots](#screenshots) • [Generating custom images](#generating-custom-images) • [License](#license)
 
 ## Features
 
 - Smooth animated SVG flow lines
-- Flow colors by source: solar = yellow, battery = green, grid = red
+- Customisable - One colour per wire, matching the Tesla app by default
 - Dynamic background (weather + day/night + EV charging)
 - Adjustable background dimming for custom images (`background_dim`, from `0` to `1`)
-- Scene-specific label/guide positioning for each background
+- Scene-specific label/guide/wiring positioning for each background
 - Optional dual-EV support with separate EV1 / EV2 power, battery and charging switch entities
-- Optional `ev_label` / `ev2_label` for custom vehicle names
-- Optional `roof_a_label` / `roof_b_label` for custom PV array names
+- Optional water-tank level, drawn on the tank in the picture
+- Custom vehicle names, PV array names, heat pump names
+- Clickable devices to get more detail
 - Optional `ev_presence` / `ev2_presence` to show the EV scene when a vehicle is at home, even if it is not charging
-- Optional `scene_path_map` and `scene_component_map` overrides for custom dual-EV backgrounds
-- Config editor with entity dropdowns
-- Multilanguage UI (`auto`, `it`, `en`, `es`, `fr`, `de`, `pt-BR`, `pt-PT`)
-  - `pt-BR` (Brazilian Portuguese) and `pt-PT` (European Portuguese) are separate bundles;
-    `auto` picks `pt-BR` for a `pt-BR` Home Assistant profile and `pt-PT` for a bare `pt` one
-- Configurable thresholds for flow visibility:
-  - `thresholds.solar_min_w`
-  - `thresholds.grid_min_w`
-  - `thresholds.battery_min_w`
-  - `thresholds.heat_pump_min_w`
-  - `ev_min_w`
-- Optional `ev_hide_when_idle` to hide EV labels/guide when not charging
-- Optional `ev_in_load` / `ev2_in_load` for whole-home meters that already include the wallbox draw in `load_power` (SMA SHM 2.0, SolarEdge total_consumption, …) — the card subtracts EV power from load before flow allocation so the battery is not double-counted
-- Optional `heat_pump_power` entity adds a dedicated **Heat Pump** node — outdoor unit artwork, an amber feed line from the distribution box, and day/rain/night sprite variants. Hidden automatically when not configured. See [Heat pump](#heat-pump)
-- Optional `heat_pump_in_load` for whole-home meters that already include the heat pump's draw in `load_power` — same double-counting fix as `ev_in_load`, applied to the heat pump
+- Configurable thresholds for energy flow visibility.
+- Optional `ev_in_load` / `ev2_in_load` for whole-home meters that already include the draw in `load_power` — the card subtracts EV power from load before flow allocation so the value is not double-counted
+- Optional heat pump wire and label, hidden until you add its power sensor. The sample pictures already include the outdoor unit. See [Heat pump](#heat-pump) 
 - Optional `smoothing_seconds` (Tesla-style EWMA, default `0`) — set to e.g. `10` to dampen the cloud-induced jumpiness on Solar, Grid, Battery, Load. EV power stays unsmoothed so start/stop transitions remain instant.
-- Optional `show_header` to show or hide the card title
-- Optional `font_scale` to improve readability on compact cards or tablet layouts
 - Optional `battery_invert` if your battery sensor uses the opposite sign convention
 - Battery node hidden automatically when no battery entities are configured
-- Battery percentage remains readable even when battery power is idle
-- Simplified node status text with battery-focused charging/discharging state
 
 ## Installation
 
@@ -57,6 +42,7 @@ Custom Home Assistant Lovelace card for energy flows on a house scene, with dyna
 1. Copy package files to:
    - `dist/tesla-style-energy-flow.js` -> `/config/www/community/tesla-style-energy-flow/tesla-style-energy-flow.js`
    - `dist/backgrounds/*` -> `/config/www/community/tesla-style-energy-flow/backgrounds/*`
+   - `dist/overlays/*` -> `/config/www/community/tesla-style-energy-flow/overlays/*` (only if you use the water-tank pictures)
 2. Add Lovelace resource:
 
 ```yaml
@@ -69,6 +55,18 @@ lovelace:
 3. Reload frontend (or restart Home Assistant)
 
 ## Usage
+
+You can set the card up from the visual editor. YAML is only needed if you prefer it. The block below is a full example. The practical order is in [Set the card up for your house](#set-the-card-up-for-your-house): add the card, pick the sensors, then drag the wires onto the house.
+
+### Visual editor
+
+Open the card's editor. The sensor dropdowns are grouped by Solar, Grid, Battery, Home, the cars, and Heat pump. Frame height, wire colours, and the water tank are in the same form.
+
+![Card editor, with wire colours and the Edit visually button](docs/screenshots/ui-card-editor.png)
+
+**Edit visually** is the page where the wires and labels move. It opens with the inverter, the labels, and every wire switched on. Drag the yellow inverter dot, the green label dots, and the red points on each wire. Tick **Guides** if you want the blue guide lines. Choose **Apply layout**, then save the dashboard.
+
+![Edit visually, with the sample house and its wires](docs/screenshots/ui-edit-visually.png)
 
 ```yaml
 type: custom:tesla-style-energy-flow
@@ -125,63 +123,110 @@ entities:
 
 The card ships with built-in SVG flow paths and scene presets, so no extra `paths:` block is required for a normal install.
 
-The second EV is optional. If `ev2_*` entities are not configured, the card behaves exactly like the single-EV version.
+## Set the card up for your house
 
-If presence entities are configured:
+The pictures that ship in `dist/backgrounds/` are one sample house: solar on the roof, a white battery, a grey outdoor heat pump on the right, and a dark green rainwater tank on the left. The wires and labels are already lined up on it, so you can use that set as it is. To show your own house, make a matching set of pictures and then drag the labels and wires onto them.
 
-- the card can keep the EV scene visible when a car is at home even if charging power is `0`
-- if only one EV is present/active, the single-car scene is reused and mapped to that vehicle
-- if both EVs are present/active, the dual-EV scene logic is used
+### 1. Add the card and the sensors
 
-If you use different car artwork, set `background_map.day_clear_ev2_only` and
-`background_map.night_clear_ev2_only` to your own images. These are used only
-when EV 2 is the sole present or charging vehicle. Weather-specific keys such
-as `day_rain_ev2_only` can be added in YAML; otherwise the clear variant is
-used. Without these overrides, existing scene selection is unchanged.
+Install the resource, add a card with `type: custom:tesla-style-energy-flow`, and pick the power sensors in the visual editor (or paste them in YAML). Power sensors should use W or kW. The card treats positive grid power as import and positive battery power as charging. If your inverter uses the opposite sign, set `grid_invert` or `battery_invert`.
 
-By default a lone EV 2 takes the EV 1 spot of the single-car scene. Set
-`ev2_keep_position: true` to keep it at its own spot from the dual scene
-instead: labels and flow lines then use the dual-scene layout, and the
-background is your `ev2_only` image or, without one, the dual scene.
+A `device_tracker` or `person` counts as the car being home only when its state is exactly `home`.
 
-`background_dim` scales the card's dark overlays. The default `1` preserves
-the normal scene tone; `0` removes the overlays for already-dark custom images.
+### 2. Pictures
 
-Optional roof array sensors can also be added for two array overlays:
+The card swaps whole pictures. It does not move the house between day, night, rain, and cars, so every file has to be the same camera on the same building. How to generate that set, including the file names, is in [Generating custom images](#generating-custom-images). You can skip that and keep the sample house.
 
-- `roof_a_power`
-- `roof_a_voltage`
-- `roof_a_current`
-- `roof_b_power`
-- `roof_b_voltage`
-- `roof_b_current`
+### 3. Install the pictures
 
-For custom dual-EV scenes you can also override per-scene geometry through:
+Skip this step if you are keeping the sample house that HACS installed. For your own pictures, copy the PNGs to:
 
-- `scene_path_map`
-- `scene_component_map`
+`/config/www/community/tesla-style-energy-flow/backgrounds/`
+
+In the card:
+
+```yaml
+background: /local/community/tesla-style-energy-flow/backgrounds/scene_day_clear_idle.png
+background_asset_base: /local/community/tesla-style-energy-flow/backgrounds
+dynamic_background: true
+```
+
+Set `dynamic_background: false` if you only made the one idle picture. The card will keep showing `background`.
+
+Hard-refresh the browser after copying files.
+
+### 4. Place the labels and wires
+
+Open the card and choose **Edit visually**. The page is the one shown under [Visual editor](#visual-editor). It starts with the inverter node, the labels, and every wire switched on.
+
+- Drag the yellow inverter dot to the inverter or switchboard on the picture.
+- Drag a green dot to move that device's name and kW. Names and plain kW values are centred on the dot. On the battery and the car, the kW ends at the dot and the percent starts just after it.
+- Drag the red points to lay the wire. Point 0 sits on the inverter when Hub is ticked. The last point sits on the device.
+- Guides are off until you tick **Guides**. The blue dots are the two ends of the guide line.
+
+Choose **Apply layout**, then save the dashboard.
+
+### 5. Fit the frame
+
+On the dashboard, open the section's **Layout** tab and turn on **Fit height to content**.
+
+In the card's **General** section:
+
+- **Frame height** is the window height when the width is 600. The sample pictures are 4:3, and the default of 450 shows the whole house. A wider photo usually wants something nearer 340–400.
+- **Top matte / crop** and **Bottom matte / crop**: a positive number adds a solid band, a negative number cuts into the sky or the ground.
+- **Matte colour** is the solid band. Leave it blank to use the card background.
+
+The house photo, the labels, and the wires scale together, so cropping does not slide the words off the roof.
+
+### 6. Match a history graph
+
+**General → Wire colours** sets Home, Powerwall, Solar, Vehicle, Grid, and Heat pump. Each wire keeps that colour while power is flowing, in either direction. An idle wire stays faint grey. Copy the same hex values into the history graph beside the card.
+
+### 7. Water tank (optional)
+
+Copy `dist/overlays/water_tank_empty.png`, `water_tank_25.png`, `water_tank_50.png`, and `water_tank_100.png` to `/config/www/community/tesla-style-energy-flow/overlays/`.
+
+In **Water tank overlay**, pick your level sensor and the entity that should open on tap. The level sensor should be a percent, or a ratio from 0 to 1. A reading in metres or litres is not scaled. On the sample house the box already sits on the green tank. For your own photo, move X, Y, width, and height until it covers the tank. The editor does not fill in anyone else's sensor names.
+
+### Second car
+
+Leave the `ev2_*` entities out and the card stays a one-car card. With both cars configured, an empty driveway, one car, and two cars are three different pictures.
+
+A `device_tracker` or `person` counts as home only when its state is exactly `home`. If a presence entity is set, the car picture can stay up while the car is home even if charging power is `0`. One car at home uses the single-car picture. Both cars use the two-car picture.
+
+A lone second car normally takes the first car's spot on the single-car picture. Set `ev2_keep_position: true` to keep it on the right-hand spot from the two-car picture. If that car has its own artwork, set `background_map.day_clear_ev2_only` and `background_map.night_clear_ev2_only`. Weather keys such as `day_rain_ev2_only` work the same way. Without those, the clear picture is used.
+
+### Dark overlays and roof arrays
+
+`background_dim` scales the dark overlays on the photo. `1` is the normal tone. `0` removes them, which helps a picture that is already dark.
+
+Two roof arrays are optional: `roof_a_power`, `roof_a_voltage`, `roof_a_current`, and the same three fields for `roof_b`.
+
+Per-scene wire and label overrides, if you outgrow **Edit visually**, are `scene_path_map` and `scene_component_map`.
 
 ## Heat pump
 
-Adding a `heat_pump_power` sensor turns on a dedicated **Heat Pump** node: an
-outdoor unit rendered against the house wall, its own amber feed line from the
-distribution box, and a live kW readout.
+Adding a `heat_pump_power` sensor turns on a heat pump label and an amber feed
+from the inverter, plus a live kW readout. On the sample house the grey unit is
+already painted on the right-hand wall, so the card does not draw a second unit
+on top.
 
 ```yaml
 entities:
   heat_pump_power: sensor.heat_pump_power   # the only required entity
 heat_pump_label: Heat Pump                  # optional custom name
 heat_pump_in_load: false                    # see below
+show_heat_pump_icon: false                  # true draws the sprite on top
 thresholds:
   heat_pump_min_w: 50                       # hide the flow below this
 ```
 
-The whole node — unit, label and feed line — is hidden automatically when
-`heat_pump_power` is not configured, so existing dashboards are unaffected.
-The card also selects the matching `*_heat_pump.png` background and its scene
-positions when the sensor is configured, including when its current reading is
-zero or unavailable. Without the sensor, it uses the original 12 backgrounds
-and positions. Custom `background` and `background_map` images are left as set.
+The label and the feed are hidden when `heat_pump_power` is not set. When it is
+set, the card looks for a `*_heat_pump.png` twin of the current scene. In the
+sample those twins are the same pictures, because the unit is already in every
+file. Set `show_heat_pump_icon: true` when your own photos have no outdoor unit
+and you want the card to draw one. A custom `background` or `background_map`
+image is left as you set it.
 
 ### How the power is allocated
 
@@ -192,8 +237,7 @@ or grid power left after that covers unmet home load. For example, if 3 kW of
 solar remains while the EV draws 6 kW and the heat pump draws 2 kW, solar
 supplies 2.25 kW to the EV and 0.75 kW to the heat pump.
 
-Its line is always amber, unlike the EV line which is coloured by whichever
-source dominates. Heat pump power is also EWMA-smoothed along with solar, grid,
+Its line keeps the heat-pump colour, amber unless you change it under **Wire colours**. The other wires keep their own colours. Heat pump power is also smoothed along with solar, grid,
 battery and load when `smoothing_seconds` is set — a modulating compressor is
 closer in character to those than to an EV's abrupt start/stop, and because it
 shares a pool with the EV, unsmoothed jitter here would make the EV line flicker
@@ -212,8 +256,9 @@ the troubleshooting entry below.
 
 ### Artwork
 
-Three sprites ship in `dist/backgrounds/`, picked automatically from the scene's
-weather and sun state:
+The sprite is off by default, because the sample pictures already show the unit.
+Turn `show_heat_pump_icon` on for a photo set that has no outdoor unit of its own.
+Three sprites ship in `dist/backgrounds/`, picked from the weather and the sun:
 
 | File | Used for |
 | --- | --- |
@@ -226,14 +271,9 @@ effectively disappears, so night scenes reuse the rain variant, whose mid-dark
 tone stays readable after dark. The night file is kept for anyone who wants to
 rework it.
 
-> **Installing manually:** copy the *whole* `dist/backgrounds/` folder (27 files:
-> 12 standard scenes, 12 heat pump scenes and these 3 sprites). Copying only the
-> standard scenes leaves heat pump backgrounds unavailable.
+> **Installing manually:** copy the whole `dist/backgrounds/` folder (the 12 scenes, the same 12 again as `*_heat_pump.png`, and the 3 sprites). If the heat pump sensor is set and the `*_heat_pump.png` files are missing, that scene has nothing to show.
 
-The unit's position and feed line are tuned per scene, because only three of the
-12 backgrounds share the same camera framing. If you replace the artwork, adjust
-`HEAT_PUMP_SCENE_ORIGINS` and each scene's `line-heat-pump` entry — the
-[local preview](#local-preview) has a coordinate readout to make that easier.
+The sample scenes share one camera, so one placement fits all of them. If you replace the pictures, move the label and the feed with **Edit visually**.
 
 ## Troubleshooting
 
@@ -302,28 +342,34 @@ or use the separate `grid_import_power` / `grid_export_power` and
 
 Day clear (idle)
 
-![Day clear idle](docs/screenshots/01-day-clear-idle.png)
+![Day clear idle](docs/screenshots/house-day-clear-idle.png)
+
+Day clear (two cars)
+
+![Day clear two cars](docs/screenshots/house-day-clear-dual.png)
 
 Day rain (EV charging)
 
-![Day rain charging](docs/screenshots/02-day-rain-charging.png)
+![Day rain charging](docs/screenshots/house-day-rain-charging.png)
 
 Night clear (EV charging)
 
-![Night clear charging](docs/screenshots/03-night-clear-charging.png)
+![Night clear charging](docs/screenshots/house-night-clear-charging.png)
 
 Night rain (idle)
 
-![Night rain idle](docs/screenshots/04-night-rain-idle.png)
+![Night rain idle](docs/screenshots/house-night-rain-idle.png)
 
 Night rain (grid + home + EV)
 
-![Night rain grid home ev](docs/screenshots/05-night-rain-grid-home-ev.png)
+![Night rain grid home ev](docs/screenshots/house-night-rain-charging.png)
 
 ## Files
 
 - `dist/tesla-style-energy-flow.js`: hand-maintained card source used by HACS; it is not generated by a build step
-- `dist/backgrounds/`: packaged background assets used by HACS (12 standard scenes, 12 heat pump scenes, 3 sprites)
+- `dist/backgrounds/`: packaged background assets used by HACS (12 scenes, the same 12 as `*_heat_pump.png`, 3 sprites)
+- `examples/photoreal-house/`: the same sample house, without the heat-pump filename copies
+- `dist/overlays/`: optional water-tank frames (`water_tank_empty.png`, `water_tank_25.png`, `water_tank_50.png`, `water_tank_100.png`)
 - `hacs.json`: HACS metadata
 - `examples/lovelace-card.yaml`: config example
 - `docs/screenshots/`: preview images for README
@@ -378,3 +424,61 @@ similar aesthetic.
 
 If you are a Tesla representative and have concerns about this project,
 please open an issue and the maintainers will respond promptly.
+
+## Generating custom images
+
+The house in `dist/backgrounds/` is what a new card shows. It is one invented house, same camera, across clear day, rain, night, one car, and two cars, with a grey outdoor heat pump on the right and a dark green rainwater tank on the left. The wires and labels are already placed on it. The same pictures are in `examples/photoreal-house/`. It is not a real address. Pictures of your own house are what make the card personal, and those need **Edit visually**, because the default wires follow this sample. The method that worked in practice was Nano Banana (Google's Gemini image model, in the Gemini app or Google AI Studio): give it photos of the real house, give it pictures of the style you want, and only then give it the written instructions. With both references attached, it follows the framing much more reliably than a text prompt on its own.
+
+### What you attach
+
+Attach two kinds of image in every request.
+
+1. **Photos of the real house.** Several are better than one. Include a front three-quarter view that shows the roof, the driveway, and a bit of both side walls. Add a straight-on front photo and a closer photo of anything that has to stay recognisable (garage, porch, fence, the heat pump if you have one). These photos are the building. The generator should not redesign it.
+2. **A style reference.** Attach one or two pictures of the look you want the card to end up with. The shipped scenes in `dist/backgrounds/` work well for this, or a still from the Tesla energy screen. Say that this reference is only the rendering style: the lighting treatment, how clean the scene is, how much sky to leave. It is not the house to copy.
+
+Then write the instruction. Do not rely on the text alone to describe the building or the style.
+
+### What every picture must share
+
+Every scene is the same camera pointed at the same house. The card only swaps the file when the weather, the time of day, or the cars change. If the house slides, the camera zooms, or the driveway moves, the wires and labels you place on the first picture will miss on the next one.
+
+Use landscape pictures, about 3:2. 1536×1024 is a good size. Leave spare sky in the top third and spare ground at the bottom, because the card can crop those later. No text, numbers, people, or logos. The card draws the names and the kW.
+
+### The file set
+
+Generate one file at a time so the house stays locked. Start from the clear daytime empty-driveway picture, and use that result plus the original photos as the references for every later file.
+
+| File | Change from the master picture |
+| --- | --- |
+| `scene_day_clear_idle.png` | Clear day, driveway empty. Make this first. It is the only required file. |
+| `scene_day_clear_charging.png` | Same frame, one car in the driveway. |
+| `scene_day_clear_dual_charging.png` | Same frame, two cars. Skip if you have one car. |
+| `scene_day_rain_idle.png` | Daytime rain, wet surfaces, driveway empty. |
+| `scene_day_rain_charging.png` | Daytime rain, one car. |
+| `scene_day_rain_dual_charging.png` | Daytime rain, two cars. Optional. |
+| `scene_night_clear_idle.png` | Clear night, window lights on, driveway empty. |
+| `scene_night_clear_charging.png` | Clear night, one car. |
+| `scene_night_clear_dual_charging.png` | Clear night, two cars. Optional. |
+| `scene_night_rain_idle.png` | Rainy night, driveway empty. |
+| `scene_night_rain_charging.png` | Rainy night, one car. |
+| `scene_night_rain_dual_charging.png` | Rainy night, two cars. Optional. |
+
+Cloudy, snow, and storm reuse the clear or rain file unless you add your own path in `background_map`.
+
+A prompt to use after the photos and the style reference are attached:
+
+```text
+The attached photos are the real house. Match that building, its materials,
+and its surroundings. Do not invent a different house.
+The other attached image is only the rendering style. Do not copy that building.
+Wide landscape, 3:2. No text, no people, no logos.
+Keep the camera, the house position, and the driveway locked.
+Leave sky in the top third and ground along the bottom.
+Clear sunny day, empty driveway.
+```
+
+For the next file, attach the original photos, the style reference, and the master picture you just accepted. Change only the last line, for example "same camera and same house, clear night, warm window lights, empty driveway" or "same camera and same house, daytime rain, wet driveway, one car parked". Reject any result where the house or the camera moved, and generate that file again.
+
+If you have a heat pump, paint the outdoor unit into every picture, as the sample house does, and leave `show_heat_pump_icon` off. Or leave the unit out of the photos, set `show_heat_pump_icon: true`, and let the card draw the sprite. When the sensor is set, the card also looks for a `*_heat_pump.png` twin of each scene (for example `scene_day_clear_idle_heat_pump.png`). If the unit is already in the main picture, those twins can be copies of the same files. You can replace `heat_pump_icon_day.png` and `heat_pump_icon_rain.png` if you want a different sprite.
+
+Copy the finished PNGs to `/config/www/community/tesla-style-energy-flow/backgrounds/`, then follow [Set the card up for your house](#set-the-card-up-for-your-house) from the install step.
