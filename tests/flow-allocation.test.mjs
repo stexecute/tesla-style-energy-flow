@@ -68,8 +68,8 @@ assert.equal(labels.get('#flow-load-power'), '1.0 kW', 'whole-home load must exc
 assert.equal(labels.get('#flow-heat-pump-power'), '1.0 kW');
 assert.ok(active.includes('line-heat-pump'), 'configured heat pump draw should light its own path');
 
-// EV line colour is fixed (vehicle red). Mix of solar / grid / battery no longer
-// recolours the car wire. Each step is [solarW, gridW, batteryW].
+// EV line colour: solar-only stays yellow, with hysteresis around the 5 % boundary.
+// Each step is [solarW, gridW, batteryW (negative = discharging)]; the 500 W base load is covered by solar first.
 function evLineClasses(steps, evW = 4000) {
   const card = new Card();
   card.setConfig({
@@ -92,21 +92,23 @@ function evLineClasses(steps, evW = 4000) {
   });
 }
 
-assert.deepEqual(evLineClasses([[4500, 0]]), ['flow-vehicle'], 'solar-fed EV charging stays vehicle-coloured');
+assert.deepEqual(evLineClasses([[4500, 0]]), ['flow-solar'], 'solar-only EV charging is yellow');
 assert.deepEqual(
   evLineClasses([[4500, 0, 0], [4260, 0, -240], [4340, 0, -160], [4260, 0, -240], [4340, 0, -160]]),
-  ['flow-vehicle', 'flow-vehicle', 'flow-vehicle', 'flow-vehicle', 'flow-vehicle'],
-  'battery share changes must not recolour the EV wire'
+  ['flow-solar', 'flow-solar', 'flow-solar', 'flow-solar', 'flow-solar'],
+  'a battery share crossing 5 % (but below 10 %) must not flicker between yellow and green'
 );
-assert.equal(evLineClasses([[1500, 3000]])[0], 'flow-vehicle', 'grid-dominated EV charging stays vehicle-coloured');
+assert.equal(evLineClasses([[1500, 3000]])[0], 'flow-broken', 'grid-dominated EV charging is not solar-only');
 assert.deepEqual(
   evLineClasses([[4500, 0, 0], [2500, 0, -2000], [4260, 0, -240], [4400, 0, -100]]),
-  ['flow-vehicle', 'flow-vehicle', 'flow-vehicle', 'flow-vehicle'],
-  'battery-heavy mix keeps the fixed vehicle colour'
+  ['flow-solar', 'flow-green', 'flow-green', 'flow-solar'],
+  'once green it needs a battery share below 5 % to return to solar-only'
 );
+
+// Without a battery contribution the line never turns green, even at >= 80 % renewable.
 assert.deepEqual(
   evLineClasses([[3600, 900]]),
-  ['flow-vehicle'],
-  'mixed solar and grid still uses the vehicle colour'
+  ['flow-solar'],
+  '90 % solar + 10 % grid and no battery stays yellow, not green'
 );
-assert.equal(evLineClasses([[1600, 3000]])[0], 'flow-vehicle', 'grid-dominant mix keeps the vehicle colour');
+assert.equal(evLineClasses([[1600, 3000]])[0], 'flow-broken', 'grid-dominant mix with no battery is red');

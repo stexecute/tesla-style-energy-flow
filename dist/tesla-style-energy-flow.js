@@ -3,8 +3,6 @@
  */
 (function () {
   const CARD_TYPE = 'tesla-style-energy-flow';
-  // Extra element names so older dashboards keep working.
-  const CARD_ALIASES = Object.freeze(['flexit-tesla-style-energy-flow', 'benjamin-energy-flow']);
   const FLOW_MIN_W = 50;
   const EDITOR_UPDATE_DEBOUNCE_MS = 500;
   const EDITOR_ENTITY_DOMAINS = new Set(['sensor', 'switch', 'binary_sensor', 'device_tracker', 'person', 'input_boolean', 'weather', 'sun']);
@@ -75,9 +73,6 @@
         field_background: 'Background URL',
         field_background_base: 'Background Assets Base (auto)',
         field_background_dim: 'Intensità oscuramento sfondo (0–1)',
-        field_scene_style: 'Stile della casa',
-        scene_style_classic: 'Classica (casa originale)',
-        scene_style_photoreal: 'Fotorealistica (nuova casa)',
         field_grid_invert: 'Inverti segno rete',
         field_ev_in_load: 'Potenza EV gia inclusa nel consumo casa',
         field_ev2_in_load: 'Potenza EV 2 gia inclusa nel consumo casa',
@@ -175,9 +170,6 @@
         field_background: 'Background URL',
         field_background_base: 'Background Assets Base (auto)',
         field_background_dim: 'Background dimming (0–1)',
-        field_scene_style: 'House style',
-        scene_style_classic: 'Classic (original house)',
-        scene_style_photoreal: 'Photoreal (new house)',
         field_grid_invert: 'Invert grid sign',
         field_ev_in_load: 'EV power already included in home load',
         field_ev2_in_load: 'EV 2 power already included in home load',
@@ -275,9 +267,6 @@
         field_background: 'URL de fondo',
         field_background_base: 'Base de assets de fondo (auto)',
         field_background_dim: 'Oscurecimiento del fondo (0–1)',
-        field_scene_style: 'Estilo de la casa',
-        scene_style_classic: 'Clásica (casa original)',
-        scene_style_photoreal: 'Fotorrealista (casa nueva)',
         field_grid_invert: 'Invertir signo de red',
         field_ev_in_load: 'Potencia EV ya incluida en consumo casa',
         field_ev2_in_load: 'Potencia EV 2 ya incluida en consumo casa',
@@ -375,9 +364,6 @@
         field_background: 'URL du fond',
         field_background_base: 'Base assets fond (auto)',
         field_background_dim: 'Assombrissement du fond (0–1)',
-        field_scene_style: 'Style de la maison',
-        scene_style_classic: 'Classique (maison d\'origine)',
-        scene_style_photoreal: 'Photoréaliste (nouvelle maison)',
         field_grid_invert: 'Inverser signe reseau',
         field_ev_in_load: 'Puissance EV deja incluse dans conso maison',
         field_ev2_in_load: 'Puissance EV 2 deja incluse dans conso maison',
@@ -475,9 +461,6 @@
         field_background: 'Hintergrund URL',
         field_background_base: 'Hintergrund Asset-Basis (auto)',
         field_background_dim: 'Hintergrund abdunkeln (0–1)',
-        field_scene_style: 'Haus-Stil',
-        scene_style_classic: 'Klassisch (ursprüngliches Haus)',
-        scene_style_photoreal: 'Fotorealistisch (neues Haus)',
         field_grid_invert: 'Netz-Vorzeichen invertieren',
         field_ev_in_load: 'EV-Leistung bereits im Hausverbrauch enthalten',
         field_ev2_in_load: 'EV 2 Leistung bereits im Hausverbrauch enthalten',
@@ -575,9 +558,6 @@
         field_background: 'URL do fundo',
         field_background_base: 'Base dos arquivos de fundo (auto)',
         field_background_dim: 'Escurecimento do fundo (0–1)',
-        field_scene_style: 'Estilo da casa',
-        scene_style_classic: 'Clássica (casa original)',
-        scene_style_photoreal: 'Fotorrealista (casa nova)',
         field_grid_invert: 'Inverter sinal da rede',
         field_ev_in_load: 'Potência do EV já incluída no consumo da casa',
         field_ev2_in_load: 'Potência do EV 2 já incluída no consumo da casa',
@@ -675,9 +655,6 @@
         field_background: 'URL do fundo',
         field_background_base: 'Base dos ficheiros de fundo (auto)',
         field_background_dim: 'Escurecimento do fundo (0–1)',
-        field_scene_style: 'Estilo da casa',
-        scene_style_classic: 'Clássica (casa original)',
-        scene_style_photoreal: 'Fotorrealista (casa nova)',
         field_grid_invert: 'Inverter sinal da rede',
         field_ev_in_load: 'Potência do EV já incluída no consumo da casa',
         field_ev2_in_load: 'Potência do EV 2 já incluída no consumo da casa',
@@ -803,9 +780,9 @@
     const trail = FLOW_TRAIL_OPACITIES.map((opacity, index) => {
       const start = -index * 5;
       const reverseOpacity = FLOW_TRAIL_OPACITIES[FLOW_TRAIL_OPACITIES.length - 1 - index];
-      return `<path class="flow-trail" d="${escapeHtml(d)}" style="--trail-start: ${start}px; --trail-end: ${start - 200}px; --trail-reverse-end: ${start + 200}px; --trail-opacity: ${opacity}; --trail-opacity-reverse: ${reverseOpacity}"></path>`;
+      return `<path class="flow-trail" d="${d}" style="--trail-start: ${start}px; --trail-end: ${start - 200}px; --trail-reverse-end: ${start + 200}px; --trail-opacity: ${opacity}; --trail-opacity-reverse: ${reverseOpacity}"></path>`;
     }).join('');
-    return `<path id="${id}" class="flow-line" d="${escapeHtml(d)}"></path>` +
+    return `<path id="${id}" class="flow-line" d="${d}"></path>` +
       `<g class="flow-trail-group" data-flow-path="${id}" aria-hidden="true">${trail}</g>`;
   }
 
@@ -822,45 +799,6 @@
     'line-heat-pump': 'line_heat_pump'
   });
 
-  // Physical wiring only — one geometry per cable. Charge/export/import are
-  // the same wire with flow-reverse; old route duplicates stay in FLOW_PATH_KEYS
-  // for config compat but are hidden from the editor and live card.
-  const WIRING_PATH_IDS = Object.freeze([
-    'line-solar-load',
-    'line-grid-load',
-    'line-battery-load',
-    'line-junction-home-load',
-    'line-wallbox-ev',
-    'line-wallbox-ev2',
-    'line-heat-pump'
-  ]);
-  // Last point is the device end. Point 0 is optional: when hub-linked, it sits
-  // on the inverter; when not, the wire starts at displayed point 1.
-  const WIRING_PATH_DEVICE = Object.freeze({
-    'line-solar-load': 'solar',
-    'line-grid-load': 'grid',
-    'line-battery-load': 'battery',
-    'line-junction-home-load': 'load',
-    'line-wallbox-ev': 'ev',
-    'line-wallbox-ev2': 'ev2',
-    'line-heat-pump': 'heat-pump'
-  });
-  const DEFAULT_WIRE_HUB_LINKS = Object.freeze({
-    'line-solar-load': true,
-    'line-grid-load': true,
-    'line-battery-load': true,
-    'line-junction-home-load': true,
-    'line-heat-pump': true,
-    'line-wallbox-ev': false,
-    'line-wallbox-ev2': false
-  });
-  const HIDDEN_ROUTE_PATH_IDS = Object.freeze([
-    'line-solar-grid',
-    'line-solar-battery',
-    'line-grid-battery'
-  ]);
-  const HIDDEN_ROUTE_PATH_SET = new Set(HIDDEN_ROUTE_PATH_IDS);
-
   // Semantic colours for the editor's "show all flow paths" diagnostic overlay,
   // matching how each line is coloured in the live card.
   const PREVIEW_FLOW_COLOURS = Object.freeze({
@@ -871,86 +809,241 @@
     'line-grid-battery': 'flow-grid',
     'line-battery-load': 'flow-green',
     'line-junction-home-load': 'flow-home',
-    'line-wallbox-ev': 'flow-vehicle',
-    'line-wallbox-ev2': 'flow-vehicle',
+    'line-wallbox-ev': 'flow-green',
+    'line-wallbox-ev2': 'flow-green',
     'line-heat-pump': 'flow-amber'
   });
 
-  const FLOW_PATH_LABELS = Object.freeze({
-    'line-solar-load': 'Solar ↔ Inverter',
-    'line-solar-grid': 'Solar → Grid (legacy)',
-    'line-solar-battery': 'Solar → Battery (legacy)',
-    'line-grid-load': 'Grid ↔ Inverter',
-    'line-grid-battery': 'Grid → Battery (legacy)',
-    'line-battery-load': 'Battery ↔ Inverter',
-    'line-junction-home-load': 'Inverter → Home',
-    'line-wallbox-ev': 'Inverter → Car',
-    'line-wallbox-ev2': 'Inverter → Car 2',
-    'line-heat-pump': 'Inverter → Heat pump'
+  const DAY_CLEAR_IDLE_PATHS = Object.freeze({
+      'line-solar-load': 'M 346 287 Q 349 289 351 295 L 352 338',
+      'line-solar-grid': 'M 346 287 Q 349 289 351 295 L 352 378 L 436 404',
+      'line-solar-battery': 'M 346 287 Q 349 289 351 295 L 352 338 L 310 348',
+      'line-grid-load': 'M 434 402 Q 434 402 351 375 Q 352 340 351 341',
+      'line-grid-battery': 'M 352 338 L 310 348',
+      'line-battery-load': 'M 310 348 Q 353 339 352 338',
+      'line-junction-home-load': 'M 354 338 Q 386 330 408 324',
+      'line-wallbox-ev': 'M 164 322 Q 160 368 182 344',
+      'line-wallbox-ev2': 'M 148 312 Q 126 310 112 316'
   });
 
-  function rebuildPolylineD(points) {
-    if (!points.length) return '';
-    const fmt = (n) => {
-      const v = Number(n);
-      return Number.isInteger(v) ? String(v) : String(Number(v.toFixed(2)));
-    };
-    let d = `M ${fmt(points[0].x)} ${fmt(points[0].y)}`;
-    for (let i = 1; i < points.length; i += 1) {
-      d += ` L ${fmt(points[i].x)} ${fmt(points[i].y)}`;
-    }
-    return d;
-  }
-
-  function clampViewBox(x, y) {
-    return {
-      x: Math.min(600, Math.max(0, Number(x) || 0)),
-      y: Math.min(460, Math.max(0, Number(y) || 0))
-    };
-  }
-
-  // One camera for every shipped scene, so one cable layout fits all of them.
-  // Solar, grid, and battery are stored device → inverter. orientHubFirstProfile
-  // reverses those three so point 0 is the inverter.
-  const HOUSE_FLOW_PATHS = Object.freeze({
-      'line-solar-load': 'M 392 200 L 426 322',
-      'line-solar-grid': 'M 392 200 L 426 322 L 530 362',
-      'line-solar-battery': 'M 392 200 L 426 322 L 390 328',
-      'line-grid-load': 'M 530 362 Q 480 348 426 322',
-      'line-grid-battery': 'M 426 322 L 390 328',
-      'line-battery-load': 'M 390 328 L 426 322',
-      'line-junction-home-load': 'M 426 322 Q 150 -120 100 240',
-      'line-heat-pump': 'M 426 322 L 460 348',
-      'line-wallbox-ev': 'M 426 322 Q 280 360 155 375',
-      'line-wallbox-ev2': 'M 426 322 Q 455 350 470 368'
+  const DAY_CLEAR_CHARGING_PATHS = Object.freeze({
+      'line-solar-load': 'M 346 287 Q 349 289 351 295 L 352 338',
+      'line-solar-grid': 'M 346 287 Q 349 289 351 295 L 352 374 L 434 402',
+      'line-solar-battery': 'M 346 287 Q 349 289 351 295 L 352 340 L 312 348',
+      'line-grid-load': 'M 434 402 Q 434 402 351 375 Q 352 340 351 341',
+      'line-grid-battery': 'M 352 340 L 312 348',
+      'line-battery-load': 'M 310 348 Q 353 339 352 338',
+      'line-junction-home-load': 'M 354 338 Q 386 330 408 324',
+      'line-wallbox-ev': 'M 164 322 Q 160 368 182 344',
+      'line-wallbox-ev2': 'M 148 312 Q 126 310 112 316'
   });
-  const SCENE_KEYS = [
-    'scene_day_clear_idle.png',
-    'scene_day_clear_charging.png',
-    'scene_day_clear_dual_charging.png',
-    'scene_day_rain_idle.png',
-    'scene_day_rain_charging.png',
-    'scene_day_rain_dual_charging.png',
-    'scene_night_clear_idle.png',
-    'scene_night_clear_charging.png',
-    'scene_night_clear_dual_charging.png',
-    'scene_night_rain_idle.png',
-    'scene_night_rain_charging.png',
-    'scene_night_rain_dual_charging.png'
-  ];
-  const SCENE_FLOW_PATH_MAP = Object.freeze(Object.fromEntries(
-    [...SCENE_KEYS, 'image2.png', 'image.png'].map((scene) => [scene, HOUSE_FLOW_PATHS])
-  ));
 
-  // Kept so a card without a heat pump still resolves a path profile. The
-  // shipped pictures already include the outdoor unit, so the geometry matches.
-  const ORIGINAL_SCENE_PATH_OVERRIDES = Object.freeze({});
+  const DAY_CLEAR_DUAL_CHARGING_PATHS = Object.freeze({
+      'line-solar-load': 'M 392 284 Q 396 286 398 292 L 401 302 401 337',
+      'line-solar-grid': 'M 392 284 Q 396 286 398 292 L 400 378 476 402',
+      'line-solar-battery': 'M 392 284 Q 396 286 398 292 L 398 338 L 355 347',
+      'line-grid-load': 'M 490 407 Q 441 391 399 376 400 358 400 337',
+      'line-grid-battery': 'M 398 338 L 355 347',
+      'line-battery-load': 'M 355 347 Q 383 342 398 338',
+      'line-junction-home-load': 'M 401 338 Q 428 332 456 325',
+      'line-heat-pump': 'M 399 345 L 497 323',
+      'line-wallbox-ev': 'M 203 323 Q 200 381 220 340',
+      'line-wallbox-ev2': 'M 174 310 Q 161 384 126 315'
+  });
+
+  const SCENE_FLOW_PATH_MAP = Object.freeze({
+    'scene_day_clear_idle.png': DAY_CLEAR_IDLE_PATHS,
+    'scene_day_clear_charging.png': DAY_CLEAR_CHARGING_PATHS,
+    'scene_day_clear_dual_charging.png': DAY_CLEAR_DUAL_CHARGING_PATHS,
+    'image2.png': DAY_CLEAR_IDLE_PATHS,
+    'image.png': DAY_CLEAR_CHARGING_PATHS,
+    'scene_day_rain_idle.png': Object.freeze({
+      'line-solar-load': 'M 343 286 Q 346 288 347 294 L 352 338',
+      'line-solar-grid': 'M 343 286 Q 346 288 347 294 L 352 376 L 436 402',
+      'line-solar-battery': 'M 343 286 Q 346 288 347 294 L 352 330 L 310 342',
+      'line-grid-load': 'M 434 402 Q 434 402 351 375 Q 352 340 351 341',
+      'line-grid-battery': 'M 352 330 L 310 342',
+      'line-battery-load': 'M 310 342 Q 352 334 352 330',
+      'line-junction-home-load': 'M 350 332 Q 386 326 410 318',
+      'line-heat-pump': 'M 348 339 L 435 319',
+      'line-wallbox-ev': 'M 164 314 Q 160 368 182 344',
+      'line-wallbox-ev2': 'M 148 304 Q 126 302 112 308'
+    }),
+    'scene_day_rain_charging.png': Object.freeze({
+      'line-solar-load': 'M 374 260 Q 377 262 379 269 L 382 314',
+      'line-solar-grid': 'M 374 260 Q 377 262 379 269 L 382 354 L 468 378',
+      'line-solar-battery': 'M 374 260 Q 377 262 379 269 L 382 314 L 336 324',
+      'line-grid-load': 'M 464 378 Q 464 376 382 354 Q 382 336 382 314',
+      'line-grid-battery': 'M 382 314 L 336 324',
+      'line-battery-load': 'M 336 324 Q 368 318 382 314',
+      'line-junction-home-load': 'M 382 314 Q 410 308 438 302',
+      'line-heat-pump': 'M 380 321 L 479 300',
+      'line-wallbox-ev': 'M 174 296 Q 164 342 188 314',
+      'line-wallbox-ev2': 'M 164 286 Q 134 280 106 292'
+    }),
+    'scene_day_rain_dual_charging.png': Object.freeze({
+      'line-solar-load': 'M 392 284 Q 395 286 397 292 L 400 305 400 337',
+      'line-solar-grid': 'M 392 284 Q 395 286 397 292 L 399 378 497 411',
+      'line-solar-battery': 'M 392 284 Q 395 286 397 292 L 401 338 L 354 348',
+      'line-grid-load': 'M 532 420 Q 471 402 398 377 399 354 400 334',
+      'line-grid-battery': 'M 401 338 L 354 348',
+      'line-battery-load': 'M 354 348 Q 380 342 401 338',
+      'line-junction-home-load': 'M 400 337 Q 427 331 458 324',
+      'line-heat-pump': 'M 399 345 L 497 323',
+      'line-wallbox-ev': 'M 204 322 Q 202 376 216 345',
+      'line-wallbox-ev2': 'M 171 310 Q 170 378 128 322'
+    }),
+    'scene_night_clear_idle.png': Object.freeze({
+      'line-solar-load': 'M 346 287 Q 349 289 351 295 L 352 338',
+      'line-solar-grid': 'M 346 287 Q 349 289 351 295 L 352 376 L 440 406',
+      'line-solar-battery': 'M 346 287 Q 349 289 351 295 L 352 338 L 310 348',
+      'line-grid-load': 'M 434 402 Q 434 402 351 375 Q 352 340 351 341',
+      'line-grid-battery': 'M 352 338 L 310 348',
+      'line-battery-load': 'M 310 348 Q 353 339 352 338',
+      'line-junction-home-load': 'M 354 338 Q 386 330 408 324',
+      'line-wallbox-ev': 'M 164 322 Q 160 368 182 344',
+      'line-wallbox-ev2': 'M 150 314 Q 128 312 112 318'
+    }),
+    'scene_night_clear_charging.png': Object.freeze({
+      'line-solar-load': 'M 373 267 Q 376 269 378 275 L 382 322',
+      'line-solar-grid': 'M 373 267 Q 376 269 378 275 L 382 360 L 480 392',
+      'line-solar-battery': 'M 373 267 Q 376 269 378 275 L 382 322 L 336 330',
+      'line-grid-load': 'M 478 390 Q 454 384 382 360 Q 382 334 382 326',
+      'line-grid-battery': 'M 382 322 L 336 330',
+      'line-battery-load': 'M 336 330 Q 380 324 382 322',
+      'line-junction-home-load': 'M 382 322 Q 416 316 434 310',
+      'line-heat-pump': 'M 380 329 L 478 306',
+      'line-wallbox-ev': 'M 192 304 Q 184 352 206 326',
+      'line-wallbox-ev2': 'M 180 294 Q 148 286 118 300'
+    }),
+    'scene_night_clear_dual_charging.png': Object.freeze({
+      'line-solar-load': 'M 393 278 Q 396 281 398 287 L 401 305 401 336',
+      'line-solar-grid': 'M 393 278 Q 396 281 398 287 L 400 378 480 401',
+      'line-solar-battery': 'M 393 278 Q 396 281 398 287 L 400 336 L 353 346',
+      'line-grid-load': 'M 511 413 Q 454 397 401 378 400 356 399 337',
+      'line-grid-battery': 'M 400 336 L 353 346',
+      'line-battery-load': 'M 353 346 Q 383 340 400 336',
+      'line-junction-home-load': 'M 402 336 Q 435 329 458 323',
+      'line-heat-pump': 'M 399 345 L 497 323',
+      'line-wallbox-ev': 'M 204 321 Q 199 376 221 341',
+      'line-wallbox-ev2': 'M 174 310 Q 154 390 127 317'
+    }),
+    'scene_night_rain_idle.png': Object.freeze({
+      'line-solar-load': 'M 344 273 Q 347 275 349 280 L 352 338',
+      'line-solar-grid': 'M 344 273 Q 347 275 349 280 L 354 366 L 432 392',
+      'line-solar-battery': 'M 344 273 Q 347 275 349 280 L 354 322 L 310 330',
+      'line-grid-load': 'M 430 392 Q 432 394 356 366 Q 354 340 352 322',
+      'line-grid-battery': 'M 354 322 L 310 330',
+      'line-battery-load': 'M 310 330 Q 354 322 354 322',
+      'line-junction-home-load': 'M 352 324 Q 388 316 406 312',
+      'line-heat-pump': 'M 349 327 L 439 306',
+      'line-wallbox-ev': 'M 166 310 Q 160 354 184 334',
+      'line-wallbox-ev2': 'M 150 300 Q 126 296 110 306'
+    }),
+    'scene_night_rain_charging.png': Object.freeze({
+      'line-solar-load': 'M 345 288 Q 348 290 350 296 L 352 338',
+      'line-solar-grid': 'M 345 288 Q 348 290 350 296 L 350 376 L 434 402',
+      'line-solar-battery': 'M 345 288 Q 348 290 350 296 L 352 338 L 310 348',
+      'line-grid-load': 'M 434 402 Q 434 402 351 375 Q 352 340 351 341',
+      'line-grid-battery': 'M 352 338 L 310 348',
+      'line-battery-load': 'M 310 348 Q 353 339 352 338',
+      'line-junction-home-load': 'M 352 334 Q 386 326 410 320',
+      'line-heat-pump': 'M 351 345 L 444 323',
+      'line-wallbox-ev': 'M 164 314 Q 160 356 182 332',
+      'line-wallbox-ev2': 'M 150 304 Q 128 300 112 308'
+    }),
+    'scene_night_rain_dual_charging.png': Object.freeze({
+      'line-solar-load': 'M 393 283 Q 396 285 398 291 L 398 300 398 338',
+      'line-solar-grid': 'M 393 283 Q 396 285 398 291 L 398 376 470 400',
+      'line-solar-battery': 'M 393 283 Q 396 285 398 291 L 401 337 L 355 347',
+      'line-grid-load': 'M 504 409 Q 452 391 398 376 399 357 400 338',
+      'line-grid-battery': 'M 401 337 L 355 347',
+      'line-battery-load': 'M 355 347 Q 382 342 401 337',
+      'line-junction-home-load': 'M 401 336 Q 431 329 458 323',
+      'line-heat-pump': 'M 399 345 L 497 323',
+      'line-wallbox-ev': 'M 204 322 Q 199 380 223 338',
+      'line-wallbox-ev2': 'M 173 310 Q 156 388 129 317'
+    })
+  });
+
+  // Keep the original scene geometry for cards without a configured heat pump.
+  const ORIGINAL_SCENE_PATH_OVERRIDES = Object.freeze({
+    "scene_day_clear_idle.png": Object.freeze({
+      "line-solar-load": "M 351 292 L 352 338 L 352 338",
+      "line-solar-grid": "M 350 292 L 352 378 L 436 404",
+      "line-solar-battery": "M 350 292 L 352 338 L 310 348"
+    }),
+    "scene_day_clear_charging.png": Object.freeze({
+      "line-solar-load": "M 351 292 L 352 338 L 352 338",
+      "line-solar-grid": "M 350 292 L 352 374 L 434 402",
+      "line-solar-battery": "M 350 292 L 352 340 L 312 348"
+    }),
+    "scene_day_clear_dual_charging.png": Object.freeze({
+      "line-solar-load": "M 394 287 L 401 302 401 337",
+      "line-solar-grid": "M 401 341 L 400 378 476 402",
+      "line-solar-battery": "M 400 337 L 398 338 L 355 347"
+    }),
+    "image2.png": Object.freeze({
+      "line-solar-load": "M 351 292 L 352 338 L 352 338",
+      "line-solar-grid": "M 350 292 L 352 378 L 436 404",
+      "line-solar-battery": "M 350 292 L 352 338 L 310 348"
+    }),
+    "image.png": Object.freeze({
+      "line-solar-load": "M 351 292 L 352 338 L 352 338",
+      "line-solar-grid": "M 350 292 L 352 374 L 434 402",
+      "line-solar-battery": "M 350 292 L 352 340 L 312 348"
+    }),
+    "scene_day_rain_idle.png": Object.freeze({
+      "line-solar-load": "M 351 292 L 352 338 L 352 338",
+      "line-solar-grid": "M 350 288 L 352 376 L 436 402",
+      "line-solar-battery": "M 350 288 L 352 330 L 310 342"
+    }),
+    "scene_day_rain_charging.png": Object.freeze({
+      "line-solar-load": "M 380 272 L 382 316 L 436 304",
+      "line-solar-grid": "M 380 272 L 382 354 L 468 378",
+      "line-solar-battery": "M 380 276 L 382 314 L 336 324"
+    }),
+    "scene_day_rain_dual_charging.png": Object.freeze({
+      "line-solar-load": "M 398 291 L 400 305 400 337",
+      "line-solar-grid": "M 400 336 L 399 378 497 411",
+      "line-solar-battery": "M 401 337 L 401 338 L 354 348"
+    }),
+    "scene_night_clear_idle.png": Object.freeze({
+      "line-solar-load": "M 351 292 L 352 338 L 352 338",
+      "line-solar-grid": "M 352 296 L 352 376 L 440 406",
+      "line-solar-battery": "M 350 292 L 352 338 L 310 348"
+    }),
+    "scene_night_clear_charging.png": Object.freeze({
+      "line-solar-load": "M 376 278 L 382 322 L 432 312",
+      "line-solar-grid": "M 378 282 L 382 360 L 480 392",
+      "line-solar-battery": "M 378 280 L 382 322 L 336 330"
+    }),
+    "scene_night_clear_dual_charging.png": Object.freeze({
+      "line-solar-load": "M 397 289 L 401 305 401 336",
+      "line-solar-grid": "M 400 337 L 400 378 480 401",
+      "line-solar-battery": "M 402 336 L 400 336 L 353 346"
+    }),
+    "scene_night_rain_idle.png": Object.freeze({
+      "line-solar-load": "M 351 292 L 352 338 L 352 338",
+      "line-solar-grid": "M 350 284 L 354 366 L 432 392",
+      "line-solar-battery": "M 350 286 L 354 322 L 310 330"
+    }),
+    "scene_night_rain_charging.png": Object.freeze({
+      "line-solar-load": "M 351 292 L 352 338 L 352 338",
+      "line-solar-grid": "M 350 290 L 350 376 L 434 402",
+      "line-solar-battery": "M 350 290 L 352 338 L 310 348"
+    }),
+    "scene_night_rain_dual_charging.png": Object.freeze({
+      "line-solar-load": "M 396 287 L 398 300 398 338",
+      "line-solar-grid": "M 399 340 L 398 376 470 400",
+      "line-solar-battery": "M 399 336 L 401 337 L 355 347"
+    })
+  });
   const STANDARD_SCENE_FLOW_PATH_MAP = Object.freeze(Object.fromEntries(
     Object.entries(SCENE_FLOW_PATH_MAP).map(([scene, profile]) => [
       scene, Object.freeze({ ...profile, ...(ORIGINAL_SCENE_PATH_OVERRIDES[scene] || {}) })
     ])
   ));
-
 
   const DAY_CLEAR_IDLE_COMPONENTS = Object.freeze({
     'solar-label': Object.freeze({ x: -20, y: -94 }),
@@ -1279,25 +1372,27 @@
   //   ev, ev2   end of line-wallbox-ev / line-wallbox-ev2 (the car's plug)
   // The guides are derived from these so each one drops vertically onto its
   // object.
-  // Same camera in every shipped picture. Guides land on the left wall,
-  // the battery cabinet, the ground cable, and the two driveway cars.
-  const HOUSE_ANCHORS = Object.freeze({
-    home: [77, 275],
-    battery: [405, 308],
-    gridCable: [520, 352],
-    ev: [155, 379],
-    ev2: [470, 372]
+  const SCENE_ANCHORS = Object.freeze({
+    'scene_day_clear_idle.png': Object.freeze({ home: [408, 324], battery: [310, 348], gridCable: [397, 390], ev: [182, 344], ev2: [112, 316] }),
+    'scene_day_clear_charging.png': Object.freeze({ home: [408, 324], battery: [310, 348], gridCable: [397, 390], ev: [182, 344], ev2: [112, 316] }),
+    'scene_day_clear_dual_charging.png': Object.freeze({ home: [456, 325], battery: [355, 347], gridCable: [439, 390], ev: [220, 340], ev2: [126, 315], dual: true }),
+    'scene_day_rain_idle.png': Object.freeze({ home: [410, 318], battery: [310, 342], gridCable: [397, 390], ev: [182, 344], ev2: [112, 308] }),
+    'scene_day_rain_charging.png': Object.freeze({ home: [438, 302], battery: [336, 324], gridCable: [464, 378], ev: [188, 314], ev2: [106, 292] }),
+    'scene_day_rain_dual_charging.png': Object.freeze({ home: [458, 324], battery: [354, 348], gridCable: [436, 390], ev: [216, 345], ev2: [128, 322], dual: true }),
+    'scene_night_clear_idle.png': Object.freeze({ home: [408, 324], battery: [310, 348], gridCable: [397, 390], ev: [182, 344], ev2: [112, 318] }),
+    'scene_night_clear_charging.png': Object.freeze({ home: [434, 310], battery: [336, 330], gridCable: [478, 390], ev: [206, 326], ev2: [118, 300] }),
+    'scene_night_clear_dual_charging.png': Object.freeze({ home: [458, 323], battery: [353, 346], gridCable: [435, 390], ev: [221, 341], ev2: [127, 317], dual: true }),
+    'scene_night_rain_idle.png': Object.freeze({ home: [406, 312], battery: [310, 330], gridCable: [422, 390], ev: [184, 334], ev2: [110, 306] }),
+    'scene_night_rain_charging.png': Object.freeze({ home: [410, 320], battery: [310, 348], gridCable: [397, 390], ev: [182, 332], ev2: [112, 308] }),
+    'scene_night_rain_dual_charging.png': Object.freeze({ home: [458, 323], battery: [355, 347], gridCable: [446, 390], ev: [223, 338], ev2: [129, 317], dual: true })
   });
-  const SCENE_ANCHORS = Object.freeze(Object.fromEntries(
-    SCENE_KEYS.map((scene) => [scene, HOUSE_ANCHORS])
-  ));
   // Node group origins from the card markup (translate(...) of each node).
   const FLOW_LAYOUT_ORIGINS = Object.freeze({
-    load: Object.freeze({ x: 160, y: 250 }),
-    battery: Object.freeze({ x: 392, y: 338 }),
-    grid: Object.freeze({ x: 500, y: 355 }),
-    ev: Object.freeze({ x: 155, y: 375 }),
-    ev2: Object.freeze({ x: 470, y: 368 })
+    load: Object.freeze({ x: 465, y: 247 }),
+    battery: Object.freeze({ x: 314, y: 330 }),
+    grid: Object.freeze({ x: 448, y: 336 }),
+    ev: Object.freeze({ x: 184, y: 332 }),
+    ev2: Object.freeze({ x: 106, y: 316 })
   });
   // Vertical rhythm shared by every derived text block.
   const LAYOUT_LINE_GAP = 22;
@@ -1358,14 +1453,19 @@
     'scene_night_rain_dual_charging.png': 192
   });
 
-  // The two cars sit on opposite sides of the driveway, so each label hangs
-  // above its own car instead of stacking on the left.
-  function evAnchoredComponents(anchors) {
+  // EV 1 and EV 2: guides drop onto each car's plug. The plugs are only
+  // 70-95 units apart, so the blocks are stacked: EV 2 sits just above its
+  // plug, below the gable window that is lit at night, and EV 1 sits above
+  // it, right of that window. EV 1's guide stays right of EV 2's text.
+  function evAnchoredComponents(anchors, litWindowTop) {
     const o = FLOW_LAYOUT_ORIGINS;
-    return {
-      ...textAboveTarget('ev', o.ev, anchors.ev[0], anchors.ev[1] - 4, 48),
-      ...textAboveTarget('ev2', o.ev2, anchors.ev2[0], anchors.ev2[1] - 4, 48)
-    };
+    const ev2 = textAboveTarget('ev2', o.ev2, anchors.ev2[0], anchors.ev2[1] - 6, 12);
+    const ev2LabelY = ev2['ev2-label'].y + o.ev2.y;
+    // Where EV 1's value row would clip the lit window, lift it above.
+    const ev1PowerY = Math.min(ev2LabelY - LAYOUT_LINE_GAP - 12, (litWindowTop ?? Infinity) - 6);
+    const ev1GuideTop = ev1PowerY + LAYOUT_GUIDE_TEXT_GAP;
+    const ev1Length = (anchors.ev[1] - 6) - ev1GuideTop;
+    return { ...ev2, ...textAboveTarget('ev', o.ev, anchors.ev[0], anchors.ev[1] - 6, ev1Length) };
   }
 
   // Home: vertical guide down onto the centre of the four-pane window block
@@ -1393,20 +1493,14 @@
     };
   }
 
-  const HOUSE_SOLAR_COMPONENTS = Object.freeze({
-    'solar-label': Object.freeze({ x: 0, y: -104 }),
-    'solar-power': Object.freeze({ x: 0, y: -82 }),
-    'solar-guide': Object.freeze({ x1: 0, y1: -70, x2: 0, y2: -8 })
-  });
-
   function sceneAnchoredComponents(scene, heatPump, profile) {
     const anchors = SCENE_ANCHORS[scene];
     if (!anchors) return {};
     return {
-      ...HOUSE_SOLAR_COMPONENTS,
+      ...loweredSolarComponents(profile),
       ...batteryAnchoredComponents(anchors),
       ...gridAnchoredComponents(anchors),
-      ...evAnchoredComponents(anchors),
+      ...evAnchoredComponents(anchors, heatPump ? HEAT_PUMP_LIT_WINDOW_TOP[scene] : undefined),
       ...homeAnchoredComponents(anchors, heatPump)
     };
   }
@@ -1425,17 +1519,26 @@
   const HEAT_PUMP_ICON = Object.freeze({ right: 35, top: -54 });
   // The label sits beside the unit on the open ground. Above the unit it would
   // cross the high-contrast roof eave in most renders.
-  // Label sits on the wall just above the outdoor unit.
   const HEAT_PUMP_COMPONENTS = Object.freeze({
-    'heat-pump-label': Object.freeze({ x: 8, y: -72 }),
-    'heat-pump-power': Object.freeze({ x: 8, y: -52 }),
-    'heat-pump-guide': Object.freeze({ x1: 8, y1: -42, x2: 8, y2: -16 })
+    'heat-pump-label': Object.freeze({ x: 80, y: -38 }),
+    'heat-pump-power': Object.freeze({ x: 80, y: -20 }),
+    'heat-pump-guide': Object.freeze({ x1: 38, y1: -27, x2: 48, y2: -27 })
   });
   // The dual-charging frames leave too little room right of the unit, so the
   // text sits above it with a vertical guide. It is nudged right at runtime
   // just far enough to clear the home guide dropping onto the distribution
   // box on the unit's left (see _fitHeatPumpTextToViewBox).
-  const HEAT_PUMP_SCENE_COMPONENT_OVERRIDES = Object.freeze({});
+  const HEAT_PUMP_DUAL_COMPONENTS = Object.freeze({
+    'heat-pump-label': Object.freeze({ x: 10, y: -86 }),
+    'heat-pump-power': Object.freeze({ x: 10, y: -68 }),
+    'heat-pump-guide': Object.freeze({ x1: 10, y1: -62, x2: 10, y2: -50 })
+  });
+  const HEAT_PUMP_SCENE_COMPONENT_OVERRIDES = Object.freeze({
+    'scene_day_clear_dual_charging.png': HEAT_PUMP_DUAL_COMPONENTS,
+    'scene_day_rain_dual_charging.png': HEAT_PUMP_DUAL_COMPONENTS,
+    'scene_night_clear_dual_charging.png': HEAT_PUMP_DUAL_COMPONENTS,
+    'scene_night_rain_dual_charging.png': HEAT_PUMP_DUAL_COMPONENTS
+  });
 
   const SCENE_COMPONENTS_WITH_HEAT_PUMP = Object.freeze(Object.fromEntries(
     Object.entries(SCENE_FLOW_COMPONENT_MAP).map(([scene, components]) => [
@@ -1461,18 +1564,9 @@
     Object.freeze({ title: 'Solar', node: 'solar', label: 'solar-label', power: 'solar-power', guide: 'solar-guide' }),
     Object.freeze({ title: 'Grid', node: 'grid', label: 'grid-label', power: 'grid-power', guide: 'grid-guide' }),
     Object.freeze({ title: 'Home', node: 'load', label: 'load-label', power: 'load-power', guide: 'load-guide' }),
-    Object.freeze({
-      title: 'Battery', node: 'battery', label: 'battery-label', power: 'battery-power',
-      guide: 'battery-guide', arrow: 'battery-arrow', pct: 'battery-pct'
-    }),
-    Object.freeze({
-      title: 'EV 1', node: 'ev', label: 'ev-label', power: 'ev-power',
-      guide: 'ev-guide', arrow: 'ev-arrow', pct: 'ev-pct', scene: 'charging'
-    }),
-    Object.freeze({
-      title: 'EV 2', node: 'ev2', label: 'ev2-label', power: 'ev2-power',
-      guide: 'ev2-guide', arrow: 'ev2-arrow', pct: 'ev2-pct', scene: 'dual_charging'
-    }),
+    Object.freeze({ title: 'Battery', node: 'battery', label: 'battery-label', power: 'battery-power', guide: 'battery-guide' }),
+    Object.freeze({ title: 'EV 1', node: 'ev', label: 'ev-label', power: 'ev-power', guide: 'ev-guide', scene: 'charging' }),
+    Object.freeze({ title: 'EV 2', node: 'ev2', label: 'ev2-label', power: 'ev2-power', guide: 'ev2-guide', scene: 'dual_charging' }),
     Object.freeze({ title: 'Heat Pump', node: 'heat-pump', label: 'heat-pump-label', power: 'heat-pump-power', guide: 'heat-pump-guide' })
   ]);
 
@@ -1491,341 +1585,44 @@
   });
 
   const POSITION_EDITOR_NODE_ORIGINS = Object.freeze({
-    solar: Object.freeze({ x: 392, y: 200 }),
-    grid: Object.freeze({ x: 500, y: 355 }),
-    load: Object.freeze({ x: 160, y: 250 }),
-    battery: Object.freeze({ x: 392, y: 338 }),
-    ev: Object.freeze({ x: 155, y: 375 }),
-    ev2: Object.freeze({ x: 470, y: 368 }),
-    'heat-pump': Object.freeze({ x: 460, y: 356 }),
-    inverter: Object.freeze({ x: 426, y: 322 })
+    solar: Object.freeze({ x: 286, y: 155 }),
+    grid: Object.freeze({ x: 448, y: 336 }),
+    load: Object.freeze({ x: 465, y: 247 }),
+    battery: Object.freeze({ x: 314, y: 330 }),
+    ev: Object.freeze({ x: 184, y: 332 }),
+    ev2: Object.freeze({ x: 106, y: 316 }),
+    'heat-pump': Object.freeze({ x: 445, y: 365 })
   });
 
-  // Every shipped scene uses the same camera, so the unit stays put.
+  // The dual-charging renders are 1376x768 (vs 1536x1024 for every other scene)
+  // AND use a wider camera, so the house sits further right and ~8% larger in
+  // frame. The heat pump therefore needs its own origin in those scenes —
+  // without this it lands mid-driveway and its feed line starts at the battery
+  // instead of the distribution box.
   const HEAT_PUMP_DEFAULT_ORIGIN = POSITION_EDITOR_NODE_ORIGINS['heat-pump'];
-  const HEAT_PUMP_SCENE_ORIGINS = Object.freeze({});
+  // Placed by matching the unit's offset from the house's right-hand corner in
+  // the default framing (corner 461.9,350.4 / origin 445,365) and rescaling by
+  // the 8.1% the house is larger in the dual frame (corner 513.5,349.2).
+  const HEAT_PUMP_DUAL_ORIGIN = Object.freeze({ x: 495, y: 365 });
+  // These two are 1536x1024 like the default scenes but use a tighter camera:
+  // the house sits higher and further right, so the unit needs its own origin.
+  const HEAT_PUMP_DAY_RAIN_CHARGING_ORIGIN = Object.freeze({ x: 477, y: 342 });
+  const HEAT_PUMP_NIGHT_CLEAR_CHARGING_ORIGIN = Object.freeze({ x: 476, y: 348 });
+  const HEAT_PUMP_SCENE_ORIGINS = Object.freeze({
+    'scene_day_clear_dual_charging.png': HEAT_PUMP_DUAL_ORIGIN,
+    'scene_day_rain_dual_charging.png': HEAT_PUMP_DUAL_ORIGIN,
+    'scene_night_clear_dual_charging.png': HEAT_PUMP_DUAL_ORIGIN,
+    'scene_night_rain_dual_charging.png': HEAT_PUMP_DUAL_ORIGIN,
+    'scene_day_rain_charging.png': HEAT_PUMP_DAY_RAIN_CHARGING_ORIGIN,
+    'scene_night_clear_charging.png': HEAT_PUMP_NIGHT_CLEAR_CHARGING_ORIGIN,
+    'scene_day_rain_idle.png': Object.freeze({ x: 433, y: 358 }),
+    'scene_night_rain_idle.png': Object.freeze({ x: 437, y: 346 }),
+    'scene_night_rain_charging.png': Object.freeze({ x: 442, y: 365 })
+  });
 
   function heatPumpOrigin(sceneKey) {
     return HEAT_PUMP_SCENE_ORIGINS[sceneKey] || HEAT_PUMP_DEFAULT_ORIGIN;
   }
-
-  const NODE_GROUP_IDS = Object.freeze({
-    solar: 'solar-node-group',
-    grid: 'grid-node-group',
-    load: 'load-node-group',
-    battery: 'battery-node-group',
-    ev: 'ev-node-group',
-    ev2: 'ev2-node-group',
-    'heat-pump': 'heat-pump-node-group',
-    inverter: 'inverter-node-group'
-  });
-
-  function backgroundPreserveAspectRatio(fit) {
-    return String(fit || 'meet').toLowerCase() === 'slice'
-      ? 'xMidYMid slice'
-      : 'xMidYMid meet';
-  }
-
-  function sceneMapFallbackKeys(sceneKey) {
-    const key = String(sceneKey || '');
-    const pngKey = key.replace(/\.jpe?g$/i, '.png');
-    const jpgKey = key.replace(/\.png$/i, '.jpg');
-    return [key, pngKey, jpgKey, '*', 'default'].filter((value, index, all) => value && all.indexOf(value) === index);
-  }
-
-  function resolveSceneMapEntry(map, sceneKey) {
-    if (!map || typeof map !== 'object') return null;
-    for (const key of sceneMapFallbackKeys(sceneKey)) {
-      if (map[key] && typeof map[key] === 'object') return map[key];
-    }
-    return null;
-  }
-
-  function resolveSceneComponentProfile(map, sceneKey) {
-    const src = map || {};
-    const pngKey = String(sceneKey || '').replace(/\.jpe?g$/i, '.png');
-    // Shared "*" must win last so charging/night scenes don't keep stale offsets.
-    return {
-      ...(src['scene_day_clear_idle.png'] || {}),
-      ...(src[pngKey] || {}),
-      ...(src[sceneKey] || {}),
-      ...(src['*'] || src.default || {})
-    };
-  }
-
-  function resolveNodeOrigin(config, nodeKey, sceneKey) {
-    const map = (config && config.scene_node_map) || {};
-    for (const key of sceneMapFallbackKeys(sceneKey)) {
-      const scene = map[key];
-      const override = scene && scene[nodeKey];
-      const ox = override ? parseFloat(override.x) : NaN;
-      const oy = override ? parseFloat(override.y) : NaN;
-      if (override && Number.isFinite(ox) && Number.isFinite(oy)) {
-        return { x: ox, y: oy };
-      }
-    }
-    const layout = sceneLayoutFor(config);
-    if (nodeKey === 'heat-pump') return layout.heatPumpOrigin(sceneKey);
-    if (nodeKey === 'inverter') return layout.inverterOrigin(sceneKey);
-    return layout.nodeOrigins[nodeKey] || Object.freeze({ x: 0, y: 0 });
-  }
-
-  // Paths from `paths:` in the config. An editor save writes every default
-  // into the YAML, so a stock path of the *other* style is treated as unset:
-  // switching scene_style must not leave the previous house's wires behind.
-  function styleConfigPathProfile(config) {
-    const layout = sceneLayoutFor(config);
-    const foreign = Object.values(SCENE_LAYOUTS).filter((other) => other !== layout);
-    const profile = {};
-    Object.entries(FLOW_PATH_KEYS).forEach(([pathId, configKey]) => {
-      const own = layout.paths[configKey];
-      const d = config && config.paths ? config.paths[configKey] : '';
-      const usable = typeof d === 'string' && d.trim()
-        && !foreign.some((other) => other.paths[configKey] === d && d !== own);
-      const value = usable ? d : own;
-      if (value) profile[pathId] = value;
-    });
-    return profile;
-  }
-
-  function resolveScenePathProfile(config, sceneKey) {
-    const cfg = config || {};
-    const layout = sceneLayoutFor(cfg);
-    const configProfile = styleConfigPathProfile(cfg);
-    const defaults = cfg.entities && cfg.entities.heat_pump_power
-      ? layout.pathMap
-      : layout.standardPathMap;
-    const userMap = cfg.scene_path_map || {};
-    const pngKey = String(sceneKey || '').replace(/\.jpe?g$/i, '.png');
-    const shared = userMap['*'] || userMap.default || {};
-    const sceneDefaults = defaults[pngKey] || defaults[sceneKey] || {};
-    if (layout.style === 'classic') {
-      // Every classic picture has its own camera, so the scene's stock wires
-      // sit above `paths:` and stay in place under partial user edits.
-      const merged = {
-        ...configProfile,
-        ...sceneDefaults,
-        ...shared,
-        ...(userMap[pngKey] || {}),
-        ...(userMap[sceneKey] || {})
-      };
-      return orientHubFirstProfile(merged, layout.inverterOrigin(pngKey));
-    }
-    const hasUserLayout = Object.keys(shared).length > 0
-      || Object.keys(userMap[pngKey] || {}).length > 0
-      || Object.keys(userMap[sceneKey] || {}).length > 0;
-    // User-dragged flows win. Still merge configProfile underneath so any
-    // path not present in the scene map keeps a sensible fallback.
-    return orientHubFirstProfile({
-      ...((!hasUserLayout && sceneDefaults) || {}),
-      ...configProfile,
-      ...shared,
-      ...(userMap[pngKey] || {}),
-      ...(userMap[sceneKey] || {})
-    });
-  }
-
-  // Stock solar/grid/battery paths were drawn device → junction. The card and
-  // the visual editor treat point 0 as the inverter and the last point as the
-  // device, so those three stock strings are reversed. A saved custom path is
-  // left as the user drew it.
-  const HUB_FIRST_PATH_IDS = new Set(['line-solar-load', 'line-grid-load', 'line-battery-load']);
-  let stockDeviceFirstPaths = null;
-
-  function stockDeviceFirstPathSet() {
-    if (stockDeviceFirstPaths) return stockDeviceFirstPaths;
-    const set = new Set();
-    const add = (profile) => {
-      if (!profile) return;
-      HUB_FIRST_PATH_IDS.forEach((id) => {
-        if (typeof profile[id] === 'string') set.add(`${id}\n${profile[id]}`);
-      });
-    };
-    Object.values(SCENE_LAYOUTS).forEach((layout) => {
-      Object.values(layout.pathMap).forEach(add);
-      Object.values(layout.standardPathMap).forEach(add);
-      add({
-        'line-solar-load': layout.paths.line_solar_load,
-        'line-grid-load': layout.paths.line_grid_load,
-        'line-battery-load': layout.paths.line_battery_load
-      });
-    });
-    stockDeviceFirstPaths = set;
-    return set;
-  }
-
-  function fmtPathNum(n) {
-    const v = Number(n);
-    return Number.isInteger(v) ? String(v) : String(Number(v.toFixed(2)));
-  }
-
-  function reverseSvgPath(d) {
-    const { tokens } = parsePathHandles(d);
-    const segs = [];
-    let cx = 0;
-    let cy = 0;
-    let i = 0;
-    while (i < tokens.length) {
-      if (tokens[i].type !== 'cmd') {
-        i += 1;
-        continue;
-      }
-      const cmd = tokens[i].value.toUpperCase();
-      i += 1;
-      const nums = [];
-      while (tokens[i]?.type === 'num') {
-        nums.push(tokens[i].value);
-        i += 1;
-      }
-      if (cmd === 'M' || cmd === 'L') {
-        for (let k = 0; k + 1 < nums.length; k += 2) {
-          const x = nums[k];
-          const y = nums[k + 1];
-          segs.push({ cmd: segs.length ? 'L' : 'M', x, y });
-          cx = x;
-          cy = y;
-        }
-      } else if (cmd === 'Q') {
-        for (let k = 0; k + 3 < nums.length; k += 4) {
-          const cpx = nums[k];
-          const cpy = nums[k + 1];
-          const x = nums[k + 2];
-          const y = nums[k + 3];
-          segs.push({ cmd: 'Q', cpx, cpy, x, y, x0: cx, y0: cy });
-          cx = x;
-          cy = y;
-        }
-      } else {
-        return d;
-      }
-    }
-    if (segs.length < 2) return d;
-    const last = segs[segs.length - 1];
-    let out = `M ${fmtPathNum(last.x)} ${fmtPathNum(last.y)}`;
-    for (let s = segs.length - 1; s >= 1; s -= 1) {
-      const seg = segs[s];
-      if (seg.cmd === 'Q') {
-        out += ` Q ${fmtPathNum(seg.cpx)} ${fmtPathNum(seg.cpy)} ${fmtPathNum(seg.x0)} ${fmtPathNum(seg.y0)}`;
-      } else {
-        const prev = segs[s - 1];
-        out += ` L ${fmtPathNum(prev.x)} ${fmtPathNum(prev.y)}`;
-      }
-    }
-    return out;
-  }
-
-  // `hub` (classic style only): a hand-written path from an older config was
-  // also drawn device → junction, so it is turned round when its last point
-  // is the one sitting on the junction.
-  function orientHubFirstProfile(profile, hub) {
-    const stock = stockDeviceFirstPathSet();
-    const out = { ...(profile || {}) };
-    HUB_FIRST_PATH_IDS.forEach((id) => {
-      const d = out[id];
-      if (typeof d !== 'string') return;
-      if (stock.has(`${id}\n${d}`)) {
-        out[id] = reverseSvgPath(d);
-        return;
-      }
-      if (!hub) return;
-      const { handles } = parsePathHandles(d);
-      if (handles.length < 2) return;
-      const first = handles[0];
-      const last = handles[handles.length - 1];
-      const fromFirst = Math.hypot(first.x - hub.x, first.y - hub.y);
-      const fromLast = Math.hypot(last.x - hub.x, last.y - hub.y);
-      if (fromLast + 4 < fromFirst) out[id] = reverseSvgPath(d);
-    });
-    return out;
-  }
-
-  function pathsConfigFromSceneMap(scenePathMap) {
-    const shared = (scenePathMap && (scenePathMap['*'] || scenePathMap.default)) || {};
-    const out = {};
-    Object.entries(FLOW_PATH_KEYS).forEach(([pathId, configKey]) => {
-      const d = shared[pathId];
-      if (typeof d === 'string' && d.trim()) out[configKey] = d;
-    });
-    return out;
-  }
-
-  // Absolute M/L/Q path point handles for the visual path editor.
-  function parsePathHandles(d) {
-    const source = String(d || '');
-    const tokens = [];
-    const re = /([MmLlHhVvCcSsQqTtAaZz])|([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/g;
-    let match;
-    while ((match = re.exec(source))) {
-      if (match[1]) tokens.push({ type: 'cmd', value: match[1] });
-      else tokens.push({ type: 'num', value: parseFloat(match[2]) });
-    }
-    const handles = [];
-    let i = 0;
-    while (i < tokens.length) {
-      const token = tokens[i];
-      if (token.type !== 'cmd') {
-        i += 1;
-        continue;
-      }
-      const cmd = token.value.toUpperCase();
-      i += 1;
-      if (cmd === 'Z') continue;
-      const takePoint = () => {
-        if (tokens[i]?.type !== 'num' || tokens[i + 1]?.type !== 'num') return null;
-        const handle = { xIndex: i, yIndex: i + 1, x: tokens[i].value, y: tokens[i + 1].value };
-        i += 2;
-        return handle;
-      };
-      if (cmd === 'M' || cmd === 'L' || cmd === 'T') {
-        const point = takePoint();
-        if (point) handles.push(point);
-        while (tokens[i]?.type === 'num' && tokens[i + 1]?.type === 'num') {
-          const extra = takePoint();
-          if (extra) handles.push(extra);
-          else break;
-        }
-      } else if (cmd === 'Q' || cmd === 'S') {
-        const c1 = takePoint();
-        const end = takePoint();
-        if (c1) handles.push(c1);
-        if (end) handles.push(end);
-        while (tokens[i]?.type === 'num' && tokens[i + 1]?.type === 'num') {
-          const nextC = takePoint();
-          const nextEnd = takePoint();
-          if (nextC) handles.push(nextC);
-          if (nextEnd) handles.push(nextEnd);
-          else break;
-        }
-      } else if (cmd === 'C') {
-        const c1 = takePoint();
-        const c2 = takePoint();
-        const end = takePoint();
-        if (c1) handles.push(c1);
-        if (c2) handles.push(c2);
-        if (end) handles.push(end);
-      } else if (cmd === 'H' || cmd === 'V') {
-        // Skip single-axis commands — not used by stock paths.
-        while (tokens[i]?.type === 'num') i += 1;
-      } else if (cmd === 'A') {
-        while (tokens[i]?.type === 'num') i += 1;
-      }
-    }
-    return { tokens, handles };
-  }
-
-  function serializePathTokens(tokens) {
-    let out = '';
-    tokens.forEach((token) => {
-      if (token.type === 'cmd') {
-        out += (out ? ' ' : '') + token.value;
-      } else {
-        const n = Number(token.value);
-        out += ' ' + (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/\.?0+$/, ''));
-      }
-    });
-    return out.trim();
-  }
-
 
   const FLOW_COMPONENT_BINDINGS = Object.freeze({
     'solar-label': Object.freeze({ id: 'flow-solar-label', attrs: Object.freeze(['x', 'y']) }),
@@ -1866,87 +1663,6 @@
     'heat-pump-guide': Object.freeze({ id: 'flow-heat-pump-guide', attrs: Object.freeze(['x1', 'y1', 'x2', 'y2']) })
   });
 
-  // Tesla app hues. Each wire keeps its own colour; edit them in the card config.
-  const DEFAULT_WIRE_COLORS = Object.freeze({
-    home: '#3d6bf6',
-    battery: '#2ebe4a',
-    solar: '#f6c445',
-    vehicle: '#e10600',
-    grid: '#a3a3a3',
-    heat_pump: '#fb923c'
-  });
-
-  function escapeHtml(value) {
-    return String(value ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
-
-  function safePreserveAspectRatio(value) {
-    const raw = String(value || 'none').trim();
-    if (/^(none|(?:xMin|xMid|xMax)(?:YMin|YMid|YMax))(?: meet| slice)?$/.test(raw)) return raw;
-    return 'none';
-  }
-
-  const TANK_OVERLAY_BASE = '/local/community/tesla-style-energy-flow/overlays';
-
-  function cssHexColor(value, fallback) {
-    const raw = String(value || '').trim();
-    const match = raw.match(/^#([0-9a-fA-F]{6})$/);
-    if (match) return `#${match[1].toLowerCase()}`;
-    const short = raw.match(/^#([0-9a-fA-F]{3})$/);
-    if (short) {
-      const h = short[1];
-      return `#${h[0]}${h[0]}${h[1]}${h[1]}${h[2]}${h[2]}`.toLowerCase();
-    }
-    return fallback;
-  }
-
-  function resolveWireColors(config) {
-    const src = (config && config.wire_colors) || {};
-    const out = {};
-    Object.keys(DEFAULT_WIRE_COLORS).forEach((key) => {
-      out[key] = cssHexColor(src[key], DEFAULT_WIRE_COLORS[key]);
-    });
-    return out;
-  }
-
-  function wireColorVars(config) {
-    const c = resolveWireColors(config);
-    return [
-      `--wire-home:${c.home}`,
-      `--wire-battery:${c.battery}`,
-      `--wire-solar:${c.solar}`,
-      `--wire-vehicle:${c.vehicle}`,
-      `--wire-grid:${c.grid}`,
-      `--wire-heat:${c.heat_pump}`
-    ].join(';');
-  }
-
-
-  // ---------------------------------------------------------------------
-  // Scene styles. "classic" is the original dark house (per-scene cameras,
-  // separate heat-pump renders); "photoreal" is the sample house that shares
-  // one camera across every picture. Each style brings its own artwork
-  // folder, wire geometry, label layout, and node origins.
-  // ---------------------------------------------------------------------
-  const SCENE_STYLES = Object.freeze(['classic', 'photoreal']);
-  const DEFAULT_SCENE_STYLE = 'classic';
-
-  function sceneStyleOf(config) {
-    const raw = String((config && config.scene_style) || '').trim().toLowerCase();
-    return SCENE_STYLES.includes(raw) ? raw : DEFAULT_SCENE_STYLE;
-  }
-
-  function lastPathPoint(d) {
-    const nums = String(d || '').match(/-?\d+(?:\.\d+)?/g);
-    if (!nums || nums.length < 2) return null;
-    return Object.freeze({ x: Number(nums[nums.length - 2]), y: Number(nums[nums.length - 1]) });
-  }
-
   const DEFAULT_CONFIG = Object.freeze({
     type: `custom:${CARD_TYPE}`,
     title: 'Tesla Style Energy Flow',
@@ -1954,34 +1670,13 @@
     background: '/local/community/tesla-style-energy-flow/backgrounds/scene_day_clear_idle.png',
     dynamic_background: true,
     background_dim: 1,
-    // Which built-in house to show: 'classic' (the original dark house) or
-    // 'photoreal' (the sample house with heat pump and rainwater tank).
-    // Decides the artwork folder plus the stock wires, labels, and node spots.
-    scene_style: DEFAULT_SCENE_STYLE,
     background_asset_base: '/local/community/tesla-style-energy-flow/backgrounds',
     show_header: true,
     show_labels: true,
     power_unit_mode: 'auto',
     font_scale: 1,
-    // Opacity for idle/offline node name + kW (0 = invisible, 1 = full).
-    inactive_label_opacity: 0.62,
     ev_hide_when_idle: false,
     scene_scale: 1,
-    // Signed matte/crop in design units (−150…180):
-    //   >0 = solid matte band (picture+labels scale into what's left)
-    //   <0 = crop into the picture (cut sky/ground)
-    // The shipped pictures are 4:3. Pads stay at 0 so the whole house is visible.
-    scene_pad_top: 0,
-    scene_pad_bottom: 0,
-    // Solid colour for positive matte (empty = card background / dark grey).
-    scene_matte_color: '#1c1c1c',
-    wire_colors: DEFAULT_WIRE_COLORS,
-    // Outer card / viewBox size. Content layout stays 600×460; this sets the
-    // window aspect. Match your photo (e.g. 1536×1024 → height ≈ 400).
-    scene_frame_width: 600,
-    scene_frame_height: 450,
-    // Kept for older configs; ignored (full picture is always shown).
-    background_fit: 'meet',
     grid_invert: false,
     battery_invert: false,
     // Set to true when the load_power sensor already INCLUDES the EV's
@@ -1997,9 +1692,6 @@
     ev2_keep_position: false,
     // Same idea as ev_in_load, but for a heat pump on the main circuit.
     heat_pump_in_load: false,
-    // The shipped pictures already include the outdoor unit. Set true to draw
-    // the separate sprite on top (for a photo that has no unit of its own).
-    show_heat_pump_icon: false,
     // Tesla-style EWMA smoothing on solar / grid / battery / load values to
     // tame the visual jumpiness caused by clouds, EV regulation, etc.
     // 0 = off (raw live values). Typical: 10. Range: 0–60 seconds.
@@ -2099,512 +1791,8 @@
       night_clear_ev2_only: ''
     },
     scene_component_map: {},
-    scene_node_map: {},
     scene_path_map: {},
-    // Transparent scene overlays (e.g. water-tank fill frames). Each entry:
-    // { id, entity, x, y, width, height, mode:'frames'| 'clip', frames:[{max,image}],
-    //   image, tap_action, double_tap_action }
-    scene_overlays: [],
-    // Per-node click actions. Keys: solar|grid|load|battery|ev|ev2|heat-pump
-    // { tap_action: {action:'more-info'| 'navigate'| 'url'| 'none', entity?, navigation_path?, url_path?},
-    //   double_tap_action: { ... } }
-    node_actions: {},
-    wire_hub_links: { ...DEFAULT_WIRE_HUB_LINKS },
-    // Stock wires of the photoreal house. The classic style swaps in its own
-    // set, see defaultConfigFor().
     paths: {
-      line_solar_load: 'M 392 200 L 426 322',
-      line_grid_load: 'M 530 362 Q 480 348 426 322',
-      line_battery_load: 'M 390 328 L 426 322',
-      line_junction_home_load: 'M 426 322 Q 150 -120 100 240',
-      line_wallbox_ev: 'M 426 322 Q 280 360 155 375',
-      line_wallbox_ev2: 'M 426 322 Q 455 350 470 368',
-      line_solar_grid: 'M 392 200 L 426 322 L 530 362',
-      line_solar_battery: 'M 392 200 L 426 322 L 390 328',
-      line_grid_battery: 'M 426 322 L 390 328',
-      line_heat_pump: 'M 426 322 L 460 348'
-    }
-  });
-  const PHOTOREAL_DEFAULT_PATHS = DEFAULT_CONFIG.paths;
-
-  const CLASSIC_SCENE_LAYOUT = (() => {
-    const DAY_CLEAR_IDLE_PATHS = Object.freeze({
-        'line-solar-load': 'M 346 287 Q 349 289 351 295 L 352 338',
-        'line-solar-grid': 'M 346 287 Q 349 289 351 295 L 352 378 L 436 404',
-        'line-solar-battery': 'M 346 287 Q 349 289 351 295 L 352 338 L 310 348',
-        'line-grid-load': 'M 434 402 Q 434 402 351 375 Q 352 340 351 341',
-        'line-grid-battery': 'M 352 338 L 310 348',
-        'line-battery-load': 'M 310 348 Q 353 339 352 338',
-        'line-junction-home-load': 'M 354 338 Q 386 330 408 324',
-        'line-wallbox-ev': 'M 164 322 Q 160 368 182 344',
-        'line-wallbox-ev2': 'M 148 312 Q 126 310 112 316'
-    });
-
-    const DAY_CLEAR_CHARGING_PATHS = Object.freeze({
-        'line-solar-load': 'M 346 287 Q 349 289 351 295 L 352 338',
-        'line-solar-grid': 'M 346 287 Q 349 289 351 295 L 352 374 L 434 402',
-        'line-solar-battery': 'M 346 287 Q 349 289 351 295 L 352 340 L 312 348',
-        'line-grid-load': 'M 434 402 Q 434 402 351 375 Q 352 340 351 341',
-        'line-grid-battery': 'M 352 340 L 312 348',
-        'line-battery-load': 'M 310 348 Q 353 339 352 338',
-        'line-junction-home-load': 'M 354 338 Q 386 330 408 324',
-        'line-wallbox-ev': 'M 164 322 Q 160 368 182 344',
-        'line-wallbox-ev2': 'M 148 312 Q 126 310 112 316'
-    });
-
-    const DAY_CLEAR_DUAL_CHARGING_PATHS = Object.freeze({
-        'line-solar-load': 'M 392 284 Q 396 286 398 292 L 401 302 401 337',
-        'line-solar-grid': 'M 392 284 Q 396 286 398 292 L 400 378 476 402',
-        'line-solar-battery': 'M 392 284 Q 396 286 398 292 L 398 338 L 355 347',
-        'line-grid-load': 'M 490 407 Q 441 391 399 376 400 358 400 337',
-        'line-grid-battery': 'M 398 338 L 355 347',
-        'line-battery-load': 'M 355 347 Q 383 342 398 338',
-        'line-junction-home-load': 'M 401 338 Q 428 332 456 325',
-        'line-heat-pump': 'M 399 345 L 497 323',
-        'line-wallbox-ev': 'M 203 323 Q 200 381 220 340',
-        'line-wallbox-ev2': 'M 174 310 Q 161 384 126 315'
-    });
-
-    const SCENE_FLOW_PATH_MAP = Object.freeze({
-      'scene_day_clear_idle.png': DAY_CLEAR_IDLE_PATHS,
-      'scene_day_clear_charging.png': DAY_CLEAR_CHARGING_PATHS,
-      'scene_day_clear_dual_charging.png': DAY_CLEAR_DUAL_CHARGING_PATHS,
-      'image2.png': DAY_CLEAR_IDLE_PATHS,
-      'image.png': DAY_CLEAR_CHARGING_PATHS,
-      'scene_day_rain_idle.png': Object.freeze({
-        'line-solar-load': 'M 343 286 Q 346 288 347 294 L 352 338',
-        'line-solar-grid': 'M 343 286 Q 346 288 347 294 L 352 376 L 436 402',
-        'line-solar-battery': 'M 343 286 Q 346 288 347 294 L 352 330 L 310 342',
-        'line-grid-load': 'M 434 402 Q 434 402 351 375 Q 352 340 351 341',
-        'line-grid-battery': 'M 352 330 L 310 342',
-        'line-battery-load': 'M 310 342 Q 352 334 352 330',
-        'line-junction-home-load': 'M 350 332 Q 386 326 410 318',
-        'line-heat-pump': 'M 348 339 L 435 319',
-        'line-wallbox-ev': 'M 164 314 Q 160 368 182 344',
-        'line-wallbox-ev2': 'M 148 304 Q 126 302 112 308'
-      }),
-      'scene_day_rain_charging.png': Object.freeze({
-        'line-solar-load': 'M 374 260 Q 377 262 379 269 L 382 314',
-        'line-solar-grid': 'M 374 260 Q 377 262 379 269 L 382 354 L 468 378',
-        'line-solar-battery': 'M 374 260 Q 377 262 379 269 L 382 314 L 336 324',
-        'line-grid-load': 'M 464 378 Q 464 376 382 354 Q 382 336 382 314',
-        'line-grid-battery': 'M 382 314 L 336 324',
-        'line-battery-load': 'M 336 324 Q 368 318 382 314',
-        'line-junction-home-load': 'M 382 314 Q 410 308 438 302',
-        'line-heat-pump': 'M 380 321 L 479 300',
-        'line-wallbox-ev': 'M 174 296 Q 164 342 188 314',
-        'line-wallbox-ev2': 'M 164 286 Q 134 280 106 292'
-      }),
-      'scene_day_rain_dual_charging.png': Object.freeze({
-        'line-solar-load': 'M 392 284 Q 395 286 397 292 L 400 305 400 337',
-        'line-solar-grid': 'M 392 284 Q 395 286 397 292 L 399 378 497 411',
-        'line-solar-battery': 'M 392 284 Q 395 286 397 292 L 401 338 L 354 348',
-        'line-grid-load': 'M 532 420 Q 471 402 398 377 399 354 400 334',
-        'line-grid-battery': 'M 401 338 L 354 348',
-        'line-battery-load': 'M 354 348 Q 380 342 401 338',
-        'line-junction-home-load': 'M 400 337 Q 427 331 458 324',
-        'line-heat-pump': 'M 399 345 L 497 323',
-        'line-wallbox-ev': 'M 204 322 Q 202 376 216 345',
-        'line-wallbox-ev2': 'M 171 310 Q 170 378 128 322'
-      }),
-      'scene_night_clear_idle.png': Object.freeze({
-        'line-solar-load': 'M 346 287 Q 349 289 351 295 L 352 338',
-        'line-solar-grid': 'M 346 287 Q 349 289 351 295 L 352 376 L 440 406',
-        'line-solar-battery': 'M 346 287 Q 349 289 351 295 L 352 338 L 310 348',
-        'line-grid-load': 'M 434 402 Q 434 402 351 375 Q 352 340 351 341',
-        'line-grid-battery': 'M 352 338 L 310 348',
-        'line-battery-load': 'M 310 348 Q 353 339 352 338',
-        'line-junction-home-load': 'M 354 338 Q 386 330 408 324',
-        'line-wallbox-ev': 'M 164 322 Q 160 368 182 344',
-        'line-wallbox-ev2': 'M 150 314 Q 128 312 112 318'
-      }),
-      'scene_night_clear_charging.png': Object.freeze({
-        'line-solar-load': 'M 373 267 Q 376 269 378 275 L 382 322',
-        'line-solar-grid': 'M 373 267 Q 376 269 378 275 L 382 360 L 480 392',
-        'line-solar-battery': 'M 373 267 Q 376 269 378 275 L 382 322 L 336 330',
-        'line-grid-load': 'M 478 390 Q 454 384 382 360 Q 382 334 382 326',
-        'line-grid-battery': 'M 382 322 L 336 330',
-        'line-battery-load': 'M 336 330 Q 380 324 382 322',
-        'line-junction-home-load': 'M 382 322 Q 416 316 434 310',
-        'line-heat-pump': 'M 380 329 L 478 306',
-        'line-wallbox-ev': 'M 192 304 Q 184 352 206 326',
-        'line-wallbox-ev2': 'M 180 294 Q 148 286 118 300'
-      }),
-      'scene_night_clear_dual_charging.png': Object.freeze({
-        'line-solar-load': 'M 393 278 Q 396 281 398 287 L 401 305 401 336',
-        'line-solar-grid': 'M 393 278 Q 396 281 398 287 L 400 378 480 401',
-        'line-solar-battery': 'M 393 278 Q 396 281 398 287 L 400 336 L 353 346',
-        'line-grid-load': 'M 511 413 Q 454 397 401 378 400 356 399 337',
-        'line-grid-battery': 'M 400 336 L 353 346',
-        'line-battery-load': 'M 353 346 Q 383 340 400 336',
-        'line-junction-home-load': 'M 402 336 Q 435 329 458 323',
-        'line-heat-pump': 'M 399 345 L 497 323',
-        'line-wallbox-ev': 'M 204 321 Q 199 376 221 341',
-        'line-wallbox-ev2': 'M 174 310 Q 154 390 127 317'
-      }),
-      'scene_night_rain_idle.png': Object.freeze({
-        'line-solar-load': 'M 344 273 Q 347 275 349 280 L 352 338',
-        'line-solar-grid': 'M 344 273 Q 347 275 349 280 L 354 366 L 432 392',
-        'line-solar-battery': 'M 344 273 Q 347 275 349 280 L 354 322 L 310 330',
-        'line-grid-load': 'M 430 392 Q 432 394 356 366 Q 354 340 352 322',
-        'line-grid-battery': 'M 354 322 L 310 330',
-        'line-battery-load': 'M 310 330 Q 354 322 354 322',
-        'line-junction-home-load': 'M 352 324 Q 388 316 406 312',
-        'line-heat-pump': 'M 349 327 L 439 306',
-        'line-wallbox-ev': 'M 166 310 Q 160 354 184 334',
-        'line-wallbox-ev2': 'M 150 300 Q 126 296 110 306'
-      }),
-      'scene_night_rain_charging.png': Object.freeze({
-        'line-solar-load': 'M 345 288 Q 348 290 350 296 L 352 338',
-        'line-solar-grid': 'M 345 288 Q 348 290 350 296 L 350 376 L 434 402',
-        'line-solar-battery': 'M 345 288 Q 348 290 350 296 L 352 338 L 310 348',
-        'line-grid-load': 'M 434 402 Q 434 402 351 375 Q 352 340 351 341',
-        'line-grid-battery': 'M 352 338 L 310 348',
-        'line-battery-load': 'M 310 348 Q 353 339 352 338',
-        'line-junction-home-load': 'M 352 334 Q 386 326 410 320',
-        'line-heat-pump': 'M 351 345 L 444 323',
-        'line-wallbox-ev': 'M 164 314 Q 160 356 182 332',
-        'line-wallbox-ev2': 'M 150 304 Q 128 300 112 308'
-      }),
-      'scene_night_rain_dual_charging.png': Object.freeze({
-        'line-solar-load': 'M 393 283 Q 396 285 398 291 L 398 300 398 338',
-        'line-solar-grid': 'M 393 283 Q 396 285 398 291 L 398 376 470 400',
-        'line-solar-battery': 'M 393 283 Q 396 285 398 291 L 401 337 L 355 347',
-        'line-grid-load': 'M 504 409 Q 452 391 398 376 399 357 400 338',
-        'line-grid-battery': 'M 401 337 L 355 347',
-        'line-battery-load': 'M 355 347 Q 382 342 401 337',
-        'line-junction-home-load': 'M 401 336 Q 431 329 458 323',
-        'line-heat-pump': 'M 399 345 L 497 323',
-        'line-wallbox-ev': 'M 204 322 Q 199 380 223 338',
-        'line-wallbox-ev2': 'M 173 310 Q 156 388 129 317'
-      })
-    });
-
-    // Keep the original scene geometry for cards without a configured heat pump.
-    const ORIGINAL_SCENE_PATH_OVERRIDES = Object.freeze({
-      "scene_day_clear_idle.png": Object.freeze({
-        "line-solar-load": "M 351 292 L 352 338 L 352 338",
-        "line-solar-grid": "M 350 292 L 352 378 L 436 404",
-        "line-solar-battery": "M 350 292 L 352 338 L 310 348"
-      }),
-      "scene_day_clear_charging.png": Object.freeze({
-        "line-solar-load": "M 351 292 L 352 338 L 352 338",
-        "line-solar-grid": "M 350 292 L 352 374 L 434 402",
-        "line-solar-battery": "M 350 292 L 352 340 L 312 348"
-      }),
-      "scene_day_clear_dual_charging.png": Object.freeze({
-        "line-solar-load": "M 394 287 L 401 302 401 337",
-        "line-solar-grid": "M 401 341 L 400 378 476 402",
-        "line-solar-battery": "M 400 337 L 398 338 L 355 347"
-      }),
-      "image2.png": Object.freeze({
-        "line-solar-load": "M 351 292 L 352 338 L 352 338",
-        "line-solar-grid": "M 350 292 L 352 378 L 436 404",
-        "line-solar-battery": "M 350 292 L 352 338 L 310 348"
-      }),
-      "image.png": Object.freeze({
-        "line-solar-load": "M 351 292 L 352 338 L 352 338",
-        "line-solar-grid": "M 350 292 L 352 374 L 434 402",
-        "line-solar-battery": "M 350 292 L 352 340 L 312 348"
-      }),
-      "scene_day_rain_idle.png": Object.freeze({
-        "line-solar-load": "M 351 292 L 352 338 L 352 338",
-        "line-solar-grid": "M 350 288 L 352 376 L 436 402",
-        "line-solar-battery": "M 350 288 L 352 330 L 310 342"
-      }),
-      "scene_day_rain_charging.png": Object.freeze({
-        "line-solar-load": "M 380 272 L 382 316",
-        "line-solar-grid": "M 380 272 L 382 354 L 468 378",
-        "line-solar-battery": "M 380 276 L 382 314 L 336 324"
-      }),
-      "scene_day_rain_dual_charging.png": Object.freeze({
-        "line-solar-load": "M 398 291 L 400 305 400 337",
-        "line-solar-grid": "M 400 336 L 399 378 497 411",
-        "line-solar-battery": "M 401 337 L 401 338 L 354 348"
-      }),
-      "scene_night_clear_idle.png": Object.freeze({
-        "line-solar-load": "M 351 292 L 352 338 L 352 338",
-        "line-solar-grid": "M 352 296 L 352 376 L 440 406",
-        "line-solar-battery": "M 350 292 L 352 338 L 310 348"
-      }),
-      "scene_night_clear_charging.png": Object.freeze({
-        "line-solar-load": "M 376 278 L 382 322",
-        "line-solar-grid": "M 378 282 L 382 360 L 480 392",
-        "line-solar-battery": "M 378 280 L 382 322 L 336 330"
-      }),
-      "scene_night_clear_dual_charging.png": Object.freeze({
-        "line-solar-load": "M 397 289 L 401 305 401 336",
-        "line-solar-grid": "M 400 337 L 400 378 480 401",
-        "line-solar-battery": "M 402 336 L 400 336 L 353 346"
-      }),
-      "scene_night_rain_idle.png": Object.freeze({
-        "line-solar-load": "M 351 292 L 352 338 L 352 338",
-        "line-solar-grid": "M 350 284 L 354 366 L 432 392",
-        "line-solar-battery": "M 350 286 L 354 322 L 310 330"
-      }),
-      "scene_night_rain_charging.png": Object.freeze({
-        "line-solar-load": "M 351 292 L 352 338 L 352 338",
-        "line-solar-grid": "M 350 290 L 350 376 L 434 402",
-        "line-solar-battery": "M 350 290 L 352 338 L 310 348"
-      }),
-      "scene_night_rain_dual_charging.png": Object.freeze({
-        "line-solar-load": "M 396 287 L 398 300 398 338",
-        "line-solar-grid": "M 399 340 L 398 376 470 400",
-        "line-solar-battery": "M 399 336 L 401 337 L 355 347"
-      })
-    });
-    const STANDARD_SCENE_FLOW_PATH_MAP = Object.freeze(Object.fromEntries(
-      Object.entries(SCENE_FLOW_PATH_MAP).map(([scene, profile]) => [
-        scene, Object.freeze({ ...profile, ...(ORIGINAL_SCENE_PATH_OVERRIDES[scene] || {}) })
-      ])
-    ));
-
-
-    const ORIGINAL_SCENE_COMPONENT_OVERRIDES = Object.freeze({
-      "image2.png": Object.freeze({
-        "grid-label": Object.freeze({"x":4,"y":-14}),
-        "grid-power": Object.freeze({"x":4,"y":8}),
-        "grid-guide": Object.freeze({"x1":4,"y1":26,"x2":4,"y2":64}),
-        "load-label": Object.freeze({"x":-32,"y":-64}),
-        "load-power": Object.freeze({"x":-32,"y":-42}),
-        "load-guide": Object.freeze({"x1":-32,"y1":-6,"x2":-32,"y2":68})
-      }),
-      "image.png": Object.freeze({
-        "load-label": Object.freeze({"x":-32,"y":-20}),
-        "load-power": Object.freeze({"x":-12,"y":2}),
-        "load-guide": Object.freeze({"x1":-32,"y1":2,"x2":-32,"y2":66})
-      })
-    });
-    // Where the scene paths meet the artwork, identical in the renders with and
-    // without heat pump:
-    //   home      end of line-junction-home-load (left edge of the distribution
-    //             box, which is the four-pane window block without a heat pump)
-    //   battery   start of line-battery-load (top-right corner of the battery)
-    //   gridCable point on line-grid-load, on the visible ground cable, high
-    //             enough to leave room for a guide and text below it
-    //   ev, ev2   end of line-wallbox-ev / line-wallbox-ev2 (the car's plug)
-    // The guides are derived from these so each one drops vertically onto its
-    // object.
-    const SCENE_ANCHORS = Object.freeze({
-      'scene_day_clear_idle.png': Object.freeze({ home: [408, 324], battery: [310, 348], gridCable: [397, 390], ev: [182, 344], ev2: [112, 316] }),
-      'scene_day_clear_charging.png': Object.freeze({ home: [408, 324], battery: [310, 348], gridCable: [397, 390], ev: [182, 344], ev2: [112, 316] }),
-      'scene_day_clear_dual_charging.png': Object.freeze({ home: [456, 325], battery: [355, 347], gridCable: [439, 390], ev: [220, 340], ev2: [126, 315], dual: true }),
-      'scene_day_rain_idle.png': Object.freeze({ home: [410, 318], battery: [310, 342], gridCable: [397, 390], ev: [182, 344], ev2: [112, 308] }),
-      'scene_day_rain_charging.png': Object.freeze({ home: [438, 302], battery: [336, 324], gridCable: [464, 378], ev: [188, 314], ev2: [106, 292] }),
-      'scene_day_rain_dual_charging.png': Object.freeze({ home: [458, 324], battery: [354, 348], gridCable: [436, 390], ev: [216, 345], ev2: [128, 322], dual: true }),
-      'scene_night_clear_idle.png': Object.freeze({ home: [408, 324], battery: [310, 348], gridCable: [397, 390], ev: [182, 344], ev2: [112, 318] }),
-      'scene_night_clear_charging.png': Object.freeze({ home: [434, 310], battery: [336, 330], gridCable: [478, 390], ev: [206, 326], ev2: [118, 300] }),
-      'scene_night_clear_dual_charging.png': Object.freeze({ home: [458, 323], battery: [353, 346], gridCable: [435, 390], ev: [221, 341], ev2: [127, 317], dual: true }),
-      'scene_night_rain_idle.png': Object.freeze({ home: [406, 312], battery: [310, 330], gridCable: [422, 390], ev: [184, 334], ev2: [110, 306] }),
-      'scene_night_rain_charging.png': Object.freeze({ home: [410, 320], battery: [310, 348], gridCable: [397, 390], ev: [182, 332], ev2: [112, 308] }),
-      'scene_night_rain_dual_charging.png': Object.freeze({ home: [458, 323], battery: [355, 347], gridCable: [446, 390], ev: [223, 338], ev2: [129, 317], dual: true })
-    });
-    // Node group origins from the card markup (translate(...) of each node).
-    const FLOW_LAYOUT_ORIGINS = Object.freeze({
-      load: Object.freeze({ x: 465, y: 247 }),
-      battery: Object.freeze({ x: 314, y: 330 }),
-      grid: Object.freeze({ x: 448, y: 336 }),
-      ev: Object.freeze({ x: 184, y: 332 }),
-      ev2: Object.freeze({ x: 106, y: 316 })
-    });
-    // Vertical rhythm shared by every derived text block.
-    const LAYOUT_LINE_GAP = 22;
-    const LAYOUT_GUIDE_TEXT_GAP = 12;
-
-    const layoutPoint = (x, y) => Object.freeze({ x: Math.round(x), y: Math.round(y) });
-    const layoutSegment = (x1, y1, x2, y2) => Object.freeze({
-      x1: Math.round(x1), y1: Math.round(y1), x2: Math.round(x2), y2: Math.round(y2)
-    });
-    // The dual-charging renders show the house ~8% larger.
-    const anchorScale = (anchors) => (anchors.dual ? 1.08 : 1);
-
-    // Text block above a vertical guide that ends just above the target point.
-    // Coordinates are absolute scene units; `origin` converts them to the node.
-    function textAboveTarget(prefix, origin, x, targetY, guideLength) {
-      const guideBottom = targetY - origin.y;
-      const guideTop = guideBottom - guideLength;
-      const powerY = guideTop - LAYOUT_GUIDE_TEXT_GAP;
-      const localX = x - origin.x;
-      return {
-        [`${prefix}-label`]: layoutPoint(localX, powerY - LAYOUT_LINE_GAP),
-        [`${prefix}-power`]: layoutPoint(localX, powerY),
-        [`${prefix}-guide`]: layoutSegment(localX, guideTop, localX, guideBottom)
-      };
-    }
-
-    // Battery: text below the battery, guide centred on it and reaching up into
-    // its lower face.
-    function batteryAnchoredComponents(anchors) {
-      const s = anchorScale(anchors);
-      const o = FLOW_LAYOUT_ORIGINS;
-      const battX = anchors.battery[0] - 13 * s - o.battery.x;
-      const battBottom = anchors.battery[1] + 54 * s - o.battery.y;
-      return {
-        'battery-label': layoutPoint(battX, battBottom + 20),
-        'battery-power': layoutPoint(battX - 8, battBottom + 38),
-        'battery-guide': layoutSegment(battX, battBottom - 14, battX, battBottom + 6)
-      };
-    }
-
-    // Grid: text below the ground cable, guide rising vertically onto it.
-    function gridAnchoredComponents(anchors) {
-      const o = FLOW_LAYOUT_ORIGINS;
-      const x = anchors.gridCable[0] - o.grid.x;
-      const y = anchors.gridCable[1] - o.grid.y;
-      return {
-        'grid-label': layoutPoint(x, y + 34),
-        'grid-power': layoutPoint(x, y + 34 + LAYOUT_LINE_GAP - 4),
-        'grid-guide': layoutSegment(x, y + 3, x, y + 22)
-      };
-    }
-
-    // Top of the gable window in the heat-pump night renders where it is lit and
-    // reaches under EV 1's value row.
-    const HEAT_PUMP_LIT_WINDOW_TOP = Object.freeze({
-      'scene_night_clear_charging.png': 194,
-      'scene_night_clear_dual_charging.png': 192,
-      'scene_night_rain_dual_charging.png': 192
-    });
-
-    // EV 1 and EV 2: guides drop onto each car's plug. The plugs are only
-    // 70-95 units apart, so the blocks are stacked: EV 2 sits just above its
-    // plug, below the gable window that is lit at night, and EV 1 sits above
-    // it, right of that window. EV 1's guide stays right of EV 2's text.
-    function evAnchoredComponents(anchors, litWindowTop) {
-      const o = FLOW_LAYOUT_ORIGINS;
-      const ev2 = textAboveTarget('ev2', o.ev2, anchors.ev2[0], anchors.ev2[1] - 6, 12);
-      const ev2LabelY = ev2['ev2-label'].y + o.ev2.y;
-      // Where EV 1's value row would clip the lit window, lift it above.
-      const ev1PowerY = Math.min(ev2LabelY - LAYOUT_LINE_GAP - 12, (litWindowTop ?? Infinity) - 6);
-      const ev1GuideTop = ev1PowerY + LAYOUT_GUIDE_TEXT_GAP;
-      const ev1Length = (anchors.ev[1] - 6) - ev1GuideTop;
-      return { ...ev2, ...textAboveTarget('ev', o.ev, anchors.ev[0], anchors.ev[1] - 6, ev1Length) };
-    }
-
-    // Home: vertical guide down onto the centre of the four-pane window block
-    // (scenes without heat pump) or onto the distribution box (heat-pump scenes).
-    function homeAnchoredComponents(anchors, heatPump) {
-      const s = anchorScale(anchors);
-      const x = anchors.home[0] + (heatPump ? 10 : 23) * s;
-      const top = anchors.home[1] - (heatPump ? 13 : 33) * s;
-      return textAboveTarget('load', FLOW_LAYOUT_ORIGINS.load, x, top - 2, heatPump ? 64 : 44);
-    }
-
-    // Solar text sits a little lower than the hand-placed originals, closer to
-    // the roof; the guide keeps its end on the panels.
-    const SOLAR_TEXT_DROP = 20;
-    function loweredSolarComponents(profile) {
-      const label = profile['solar-label'];
-      const power = profile['solar-power'];
-      const guide = profile['solar-guide'];
-      if (!label || !power || !guide) return {};
-      const topAttr = guide.y1 <= guide.y2 ? 'y1' : 'y2';
-      return {
-        'solar-label': layoutPoint(label.x, label.y + SOLAR_TEXT_DROP),
-        'solar-power': layoutPoint(power.x, power.y + SOLAR_TEXT_DROP),
-        'solar-guide': Object.freeze({ ...guide, [topAttr]: guide[topAttr] + SOLAR_TEXT_DROP })
-      };
-    }
-
-    function sceneAnchoredComponents(scene, heatPump, profile) {
-      const anchors = SCENE_ANCHORS[scene];
-      if (!anchors) return {};
-      return {
-        ...loweredSolarComponents(profile),
-        ...batteryAnchoredComponents(anchors),
-        ...gridAnchoredComponents(anchors),
-        ...evAnchoredComponents(anchors, heatPump ? HEAT_PUMP_LIT_WINDOW_TOP[scene] : undefined),
-        ...homeAnchoredComponents(anchors, heatPump)
-      };
-    }
-
-    const STANDARD_SCENE_FLOW_COMPONENT_MAP = Object.freeze(Object.fromEntries(
-      Object.entries(SCENE_FLOW_COMPONENT_MAP).map(([scene, profile]) => [
-        scene, Object.freeze({
-          ...profile,
-          ...(ORIGINAL_SCENE_COMPONENT_OVERRIDES[scene] || {}),
-          ...sceneAnchoredComponents(scene, false, profile)
-        })
-      ])
-    ));
-
-    // Heat pump artwork box relative to its node origin (see #heat-pump-icon).
-    const HEAT_PUMP_ICON = Object.freeze({ right: 35, top: -54 });
-    // The label sits beside the unit on the open ground. Above the unit it would
-    // cross the high-contrast roof eave in most renders.
-    const HEAT_PUMP_COMPONENTS = Object.freeze({
-      'heat-pump-label': Object.freeze({ x: 80, y: -38 }),
-      'heat-pump-power': Object.freeze({ x: 80, y: -20 }),
-      'heat-pump-guide': Object.freeze({ x1: 38, y1: -27, x2: 48, y2: -27 })
-    });
-    // The dual-charging frames leave too little room right of the unit, so the
-    // text sits above it with a vertical guide. It is nudged right at runtime
-    // just far enough to clear the home guide dropping onto the distribution
-    // box on the unit's left (see _fitHeatPumpTextToViewBox).
-    const HEAT_PUMP_DUAL_COMPONENTS = Object.freeze({
-      'heat-pump-label': Object.freeze({ x: 10, y: -86 }),
-      'heat-pump-power': Object.freeze({ x: 10, y: -68 }),
-      'heat-pump-guide': Object.freeze({ x1: 10, y1: -62, x2: 10, y2: -50 })
-    });
-    const HEAT_PUMP_SCENE_COMPONENT_OVERRIDES = Object.freeze({
-      'scene_day_clear_dual_charging.png': HEAT_PUMP_DUAL_COMPONENTS,
-      'scene_day_rain_dual_charging.png': HEAT_PUMP_DUAL_COMPONENTS,
-      'scene_night_clear_dual_charging.png': HEAT_PUMP_DUAL_COMPONENTS,
-      'scene_night_rain_dual_charging.png': HEAT_PUMP_DUAL_COMPONENTS
-    });
-
-    const SCENE_COMPONENTS_WITH_HEAT_PUMP = Object.freeze(Object.fromEntries(
-      Object.entries(SCENE_FLOW_COMPONENT_MAP).map(([scene, components]) => [
-        scene, Object.freeze({
-          ...components,
-          ...sceneAnchoredComponents(scene, true, components),
-          ...HEAT_PUMP_COMPONENTS,
-          ...(HEAT_PUMP_SCENE_COMPONENT_OVERRIDES[scene] || {})
-        })
-      ])
-    ));
-
-    const POSITION_EDITOR_NODE_ORIGINS = Object.freeze({
-      solar: Object.freeze({ x: 286, y: 155 }),
-      grid: Object.freeze({ x: 448, y: 336 }),
-      load: Object.freeze({ x: 465, y: 247 }),
-      battery: Object.freeze({ x: 314, y: 330 }),
-      ev: Object.freeze({ x: 184, y: 332 }),
-      ev2: Object.freeze({ x: 106, y: 316 }),
-      'heat-pump': Object.freeze({ x: 445, y: 365 })
-    });
-
-    // The dual-charging renders are 1376x768 (vs 1536x1024 for every other scene)
-    // AND use a wider camera, so the house sits further right and ~8% larger in
-    // frame. The heat pump therefore needs its own origin in those scenes —
-    // without this it lands mid-driveway and its feed line starts at the battery
-    // instead of the distribution box.
-    const HEAT_PUMP_DEFAULT_ORIGIN = POSITION_EDITOR_NODE_ORIGINS['heat-pump'];
-    // Placed by matching the unit's offset from the house's right-hand corner in
-    // the default framing (corner 461.9,350.4 / origin 445,365) and rescaling by
-    // the 8.1% the house is larger in the dual frame (corner 513.5,349.2).
-    const HEAT_PUMP_DUAL_ORIGIN = Object.freeze({ x: 495, y: 365 });
-    // These two are 1536x1024 like the default scenes but use a tighter camera:
-    // the house sits higher and further right, so the unit needs its own origin.
-    const HEAT_PUMP_DAY_RAIN_CHARGING_ORIGIN = Object.freeze({ x: 477, y: 342 });
-    const HEAT_PUMP_NIGHT_CLEAR_CHARGING_ORIGIN = Object.freeze({ x: 476, y: 348 });
-    const HEAT_PUMP_SCENE_ORIGINS = Object.freeze({
-      'scene_day_clear_dual_charging.png': HEAT_PUMP_DUAL_ORIGIN,
-      'scene_day_rain_dual_charging.png': HEAT_PUMP_DUAL_ORIGIN,
-      'scene_night_clear_dual_charging.png': HEAT_PUMP_DUAL_ORIGIN,
-      'scene_night_rain_dual_charging.png': HEAT_PUMP_DUAL_ORIGIN,
-      'scene_day_rain_charging.png': HEAT_PUMP_DAY_RAIN_CHARGING_ORIGIN,
-      'scene_night_clear_charging.png': HEAT_PUMP_NIGHT_CLEAR_CHARGING_ORIGIN,
-      'scene_day_rain_idle.png': Object.freeze({ x: 433, y: 358 }),
-      'scene_night_rain_idle.png': Object.freeze({ x: 437, y: 346 }),
-      'scene_night_rain_charging.png': Object.freeze({ x: 442, y: 365 })
-    });
-
-    function heatPumpOrigin(sceneKey) {
-      return HEAT_PUMP_SCENE_ORIGINS[sceneKey] || HEAT_PUMP_DEFAULT_ORIGIN;
-    }
-
-    const DEFAULT_PATHS = Object.freeze({
       line_solar_load: 'M 351 292 L 352 338 L 352 338',
       line_grid_load: 'M 434 402 Q 434 402 351 375 Q 352 340 351 341',
       line_battery_load: 'M 310 348 Q 353 339 352 338',
@@ -2615,82 +1803,8 @@
       line_solar_battery: 'M 350 292 L 352 338 L 312 348',
       line_grid_battery: 'M 352 340 L 312 348',
       line_heat_pump: 'M 352 345 L 447 323'
-    });
-    // The junction every wire meets at: where the solar cable ends.
-    const DEFAULT_INVERTER_ORIGIN = Object.freeze({ x: 352, y: 338 });
-    const INVERTER_ORIGINS = Object.freeze(Object.fromEntries(
-      Object.entries(SCENE_FLOW_PATH_MAP)
-        .map(([scene, profile]) => [scene, lastPathPoint(profile['line-solar-load'])])
-        .filter(([, point]) => point)
-    ));
-
-    return Object.freeze({
-      style: 'classic',
-      assetFolder: '',
-      heatPumpArtwork: true,
-      alwaysShowHeatPumpIcon: true,
-      pathMap: SCENE_FLOW_PATH_MAP,
-      standardPathMap: STANDARD_SCENE_FLOW_PATH_MAP,
-      componentMap: STANDARD_SCENE_FLOW_COMPONENT_MAP,
-      componentMapWithHeatPump: SCENE_COMPONENTS_WITH_HEAT_PUMP,
-      nodeOrigins: POSITION_EDITOR_NODE_ORIGINS,
-      layoutOrigins: FLOW_LAYOUT_ORIGINS,
-      heatPumpOrigin,
-      inverterOrigin: (sceneKey) => INVERTER_ORIGINS[sceneKey] || DEFAULT_INVERTER_ORIGIN,
-      paths: DEFAULT_PATHS,
-      configDefaults: Object.freeze({ scene_frame_height: 460 })
-    });
-  })();
-
-  const PHOTOREAL_SCENE_LAYOUT = Object.freeze({
-    style: 'photoreal',
-    assetFolder: 'photoreal',
-    // The pictures already show the outdoor unit, so there is no second render.
-    heatPumpArtwork: false,
-    alwaysShowHeatPumpIcon: false,
-    pathMap: SCENE_FLOW_PATH_MAP,
-    standardPathMap: STANDARD_SCENE_FLOW_PATH_MAP,
-    componentMap: STANDARD_SCENE_FLOW_COMPONENT_MAP,
-    componentMapWithHeatPump: SCENE_COMPONENTS_WITH_HEAT_PUMP,
-    nodeOrigins: POSITION_EDITOR_NODE_ORIGINS,
-    layoutOrigins: FLOW_LAYOUT_ORIGINS,
-    heatPumpOrigin,
-    inverterOrigin: () => POSITION_EDITOR_NODE_ORIGINS.inverter,
-    paths: PHOTOREAL_DEFAULT_PATHS,
-    configDefaults: Object.freeze({ scene_frame_height: 450 })
-  });
-
-  const SCENE_LAYOUTS = Object.freeze({
-    classic: CLASSIC_SCENE_LAYOUT,
-    photoreal: PHOTOREAL_SCENE_LAYOUT
-  });
-
-  function sceneLayoutFor(config) {
-    return SCENE_LAYOUTS[sceneStyleOf(config)];
-  }
-
-  // The classic renders have no outdoor unit of their own, so the sprite is
-  // always drawn there. The photoreal pictures include one.
-  function heatPumpIconVisible(config) {
-    return sceneLayoutFor(config).alwaysShowHeatPumpIcon || !!(config && config.show_heat_pump_icon);
-  }
-
-  // Defaults for a config, before the user's own values are merged in. The
-  // style decides the stock wire paths and the frame height.
-  const STYLE_DEFAULT_CONFIGS = {};
-  function defaultConfigFor(config) {
-    const style = sceneStyleOf(config);
-    if (!STYLE_DEFAULT_CONFIGS[style]) {
-      const layout = SCENE_LAYOUTS[style];
-      STYLE_DEFAULT_CONFIGS[style] = Object.freeze({
-        ...DEFAULT_CONFIG,
-        ...layout.configDefaults,
-        scene_style: style,
-        paths: layout.paths
-      });
     }
-    return STYLE_DEFAULT_CONFIGS[style];
-  }
+  });
 
   function deepMerge(base, extra) {
     const out = { ...base };
@@ -2784,20 +1898,11 @@
     return BUILT_IN_SCENE_FILES.has(standardFile) ? standardFile : file;
   }
 
-  // Where a built-in scene lives for this config: the style's folder, plus the
-  // heat-pump render for styles that ship one.
-  function styledSceneFile(config, file) {
-    const layout = sceneLayoutFor(config);
-    const heatPump = !!(config && config.entities && config.entities.heat_pump_power);
-    const name = (heatPump && layout.heatPumpArtwork) ? heatPumpSceneFile(file) : file;
-    return layout.assetFolder ? `${layout.assetFolder}/${name}` : name;
-  }
-
-  // A `background:` that points at a built-in scene follows the style too.
-  function configuredSceneUrl(url, base, config) {
+  function configuredSceneUrl(url, base, heatPumpConfigured) {
+    if (!heatPumpConfigured) return url;
     const file = sceneFileName(url);
     if (!BUILT_IN_SCENE_FILES.has(file) || url !== joinAsset(base, file)) return url;
-    return joinAsset(base, styledSceneFile(config, file));
+    return joinAsset(base, heatPumpSceneFile(file));
   }
 
   function compactStringMap(map) {
@@ -2884,10 +1989,6 @@
     if (!state || ['unknown', 'unavailable', 'none', 'null'].includes(state)) return false;
     if (['on', 'home', 'present', 'true', 'occupied', 'detected'].includes(state)) return true;
     if (['off', 'not_home', 'away', 'false', 'clear', 'idle'].includes(state)) return false;
-    // device_tracker / person: only explicit "home" counts (zone names ≠ home).
-    const entityId = String(entityState.entity_id || '');
-    const domain = entityId.split('.')[0];
-    if (domain === 'device_tracker' || domain === 'person') return false;
     const numeric = Number(state);
     if (Number.isFinite(numeric)) return numeric > 0;
     return true;
@@ -2900,7 +2001,7 @@
 
   class EnergyFlowProCard extends HTMLElement {
     static getConfigElement() {
-      return document.createElement(`${CARD_TYPE}-editor`);
+      return document.createElement('tesla-style-energy-flow-editor');
     }
 
     static getStubConfig() {
@@ -2954,13 +2055,10 @@
       this._trackedIdsCache = null;
       this._sceneFlowPathMapCache = null;
       this._sceneFlowComponentMapCache = null;
-      this._nodeClickTimers = {};
-      this._overlayClickTimers = {};
-      this._overlayFrameCache = {};
     }
 
     setConfig(config) {
-      this._config = deepMerge(defaultConfigFor(config), config || {});
+      this._config = deepMerge(DEFAULT_CONFIG, config || {});
       this._initialized = false;
       this._lastAppliedSceneFlowProfile = '';
       this._lastAppliedSceneFlowComponentProfile = '';
@@ -2972,9 +2070,6 @@
       this._pathLastActive = {};
       this._lastDominant = {};
       this._evSolarOnlyActive = false;
-      this._nodeClickTimers = {};
-      this._overlayClickTimers = {};
-      this._overlayFrameCache = {};
       // Config-derived caches — invalidate so the next render rebuilds them.
       this._elCache = new Map();
       this._flowLinesCache = null;
@@ -3016,11 +2111,6 @@
         e.weather,
         e.sun || 'sun.sun',
       ].filter(Boolean);
-      const overlays = Array.isArray(this._config?.scene_overlays) ? this._config.scene_overlays : [];
-      overlays.forEach((overlay) => {
-        const id = String(overlay?.entity || '').trim();
-        if (id) this._trackedIdsCache.push(id);
-      });
       return this._trackedIdsCache;
     }
 
@@ -3037,20 +2127,13 @@
     }
 
     getCardSize() {
-      return 6;
+      return 7;
     }
 
-    // Sections view: height follows the scene aspect (no forced grey letterbox).
-    // Users can still pin rows via the card Layout tab / grid_options.
     getGridOptions() {
-      const grid = this._config?.grid_options || {};
-      const rows = grid.rows != null ? grid.rows : 'auto';
-      const columns = grid.columns != null ? grid.columns : 12;
       return {
-        columns,
-        rows,
-        min_rows: grid.min_rows != null ? grid.min_rows : 3,
-        min_columns: grid.min_columns != null ? grid.min_columns : 6
+        rows: 10,
+        min_rows: 8
       };
     }
 
@@ -3164,6 +2247,28 @@
           this._syncedFlowAnimations.add(animation);
         }
       });
+    }
+
+    _dominantFlowClass(id, solarW, batteryW, gridW, fallback) {
+      const values = { 'flow-solar': solarW, 'flow-green': batteryW, 'flow-broken': gridW };
+      // Raw winner this frame.
+      let raw = fallback || 'flow-solar';
+      let max = -Infinity;
+      for (const cls of Object.keys(values)) {
+        if (values[cls] > max) { max = values[cls]; raw = cls; }
+      }
+      // Hysteresis: when two sources are similar (e.g. battery 800 W and grid
+      // 820 W feeding the home node), strict comparison flips the color every
+      // render. Stay on the previous winner unless the new candidate exceeds
+      // it by 15 %. id is per-line ('home', 'ev') so the two lines track
+      // independently.
+      const STICK_MARGIN = 1.15;
+      const last = this._lastDominant[id];
+      if (!last || last === raw || values[raw] > values[last] * STICK_MARGIN) {
+        this._lastDominant[id] = raw;
+        return raw;
+      }
+      return last;
     }
 
     // Time-based EWMA. Called once per render per smoothed channel. Since the
@@ -3324,7 +2429,9 @@
 
     _defaultBackgroundMap() {
       const base = this._config.background_asset_base || '/local/community/tesla-style-energy-flow/backgrounds';
-      const fileForConfig = (file) => styledSceneFile(this._config, file);
+      const fileForConfig = (file) => this._config.entities.heat_pump_power
+        ? heatPumpSceneFile(file)
+        : file;
       const out = {};
       Object.entries(SCENE_IMAGE_MAP).forEach(([k, v]) => {
         out[k] = joinAsset(base, fileForConfig(v));
@@ -3356,10 +2463,9 @@
     // nested objects each call, so memoize and invalidate in setConfig().
     _sceneFlowPathMap() {
       if (!this._sceneFlowPathMapCache) {
-        const layout = sceneLayoutFor(this._config);
         const defaults = this._config.entities.heat_pump_power
-          ? layout.pathMap
-          : layout.standardPathMap;
+          ? SCENE_FLOW_PATH_MAP
+          : STANDARD_SCENE_FLOW_PATH_MAP;
         this._sceneFlowPathMapCache = deepMerge(defaults, this._config.scene_path_map || {});
       }
       return this._sceneFlowPathMapCache;
@@ -3367,10 +2473,9 @@
 
     _sceneFlowComponentMap() {
       if (!this._sceneFlowComponentMapCache) {
-        const layout = sceneLayoutFor(this._config);
         const defaults = this._config.entities.heat_pump_power
-          ? layout.componentMapWithHeatPump
-          : layout.componentMap;
+          ? SCENE_COMPONENTS_WITH_HEAT_PUMP
+          : STANDARD_SCENE_FLOW_COMPONENT_MAP;
         this._sceneFlowComponentMapCache = deepMerge(defaults, this._config.scene_component_map || {});
       }
       return this._sceneFlowComponentMapCache;
@@ -3379,7 +2484,7 @@
     _resolveBackground(evCharging, hasSecondaryEv = false, ev2Only = false) {
       const cfg = this._config;
       if (!cfg.dynamic_background) {
-        return configuredSceneUrl(cfg.background, cfg.background_asset_base, cfg);
+        return configuredSceneUrl(cfg.background, cfg.background_asset_base, !!cfg.entities.heat_pump_power);
       }
 
       // Memoize: this is called every dynamic render but only changes when
@@ -3475,7 +2580,7 @@
         : SCENE_IMAGE_MAP.day_clear_idle;
       const legacyFallback = joinAsset(
         cfg.background_asset_base || '/local/community/tesla-style-energy-flow/backgrounds',
-        styledSceneFile(cfg, fallbackFile)
+        cfg.entities.heat_pump_power ? heatPumpSceneFile(fallbackFile) : fallbackFile
       );
       if (legacyFallback) return legacyFallback;
 
@@ -3490,53 +2595,6 @@
       }
     }
 
-    _applyBackgroundFit() {
-      const img = this.shadowRoot.querySelector('#flow-scene-image');
-      if (!img) return;
-      // Fill the card box (no letterbox bars). Crop only if cell aspect differs.
-      const next = 'xMidYMid slice';
-      if (img.getAttribute('preserveAspectRatio') !== next) {
-        img.setAttribute('preserveAspectRatio', next);
-      }
-      if (img.getAttribute('width') !== '600') img.setAttribute('width', '600');
-      if (img.getAttribute('height') !== '460') img.setAttribute('height', '460');
-      // Frame / matte / crop are applied in _renderStatic via nested SVG.
-    }
-
-    _isEntityOnline(entityId) {
-      if (!entityId) return false;
-      const st = this._entityState(entityId);
-      if (!st) return false;
-      const state = String(st.state || '').trim().toLowerCase();
-      return !!state && state !== 'unavailable' && state !== 'unknown';
-    }
-
-    _isBatteryOnline() {
-      const e = this._config?.entities || {};
-      const ids = [
-        e.battery_level,
-        e.battery_power,
-        e.battery_charge_power,
-        e.battery_discharge_power
-      ].filter(Boolean);
-      if (!ids.length) return false;
-      return ids.some((id) => this._isEntityOnline(id));
-    }
-
-    _applySceneNodeOrigins(sceneHref) {
-      const sceneKey = sceneProfileKey(sceneHref);
-      Object.entries(NODE_GROUP_IDS).forEach(([nodeKey, groupId]) => {
-        const group = this.shadowRoot.querySelector(`#${groupId}`);
-        if (!group) return;
-        const origin = resolveNodeOrigin(this._config, nodeKey, sceneKey);
-        const next = `translate(${origin.x}, ${origin.y})`;
-        if (group.getAttribute('transform') !== next) {
-          group.setAttribute('transform', next);
-        }
-      });
-    }
-
-
     _setHeatPumpIcon(url) {
       const img = this.shadowRoot.querySelector('#heat-pump-icon');
       if (!img || !url) return;
@@ -3545,12 +2603,12 @@
       }
     }
 
-    _resolveScenePathProfile(sceneKey) {
-      return resolveScenePathProfile(this._config, sceneKey);
-    }
-
     _initialPathProfile() {
-      return resolveScenePathProfile(this._config, sceneProfileKey(this._config.background));
+      const configProfile = profileFromConfigPaths(this._config.paths);
+      const sceneKey = sceneProfileKey(this._config.background);
+      const sceneProfile = this._sceneFlowPathMap()[sceneKey];
+      if (!sceneProfile) return configProfile;
+      return { ...configProfile, ...sceneProfile };
     }
 
     _applyPathProfile(profile, marker) {
@@ -3573,33 +2631,19 @@
       return applied;
     }
 
-    _layoutSignature() {
-      const cfg = this._config || {};
-      return JSON.stringify({
-        scale: cfg.scene_scale,
-        frameH: cfg.scene_frame_height,
-        padT: cfg.scene_pad_top,
-        padB: cfg.scene_pad_bottom,
-        nodes: cfg.scene_node_map || {},
-        paths: cfg.scene_path_map || {},
-        components: cfg.scene_component_map || {},
-        style: sceneStyleOf(cfg),
-        basePaths: cfg.paths || {}
-      });
-    }
-
     _applySceneFlowPaths(sceneHref) {
       const sceneKey = sceneProfileKey(sceneHref);
-      const sceneProfile = this._resolveScenePathProfile(sceneKey);
-      const marker = `${sceneKey}:${this._layoutSignature()}`;
-      if (this._lastAppliedSceneFlowProfile === marker) return;
-      this._applyPathProfile(sceneProfile, marker);
-    }
-
-    _hasUserComponentLayout() {
-      const comps = (this._config && this._config.scene_component_map) || {};
-      const shared = comps['*'] || comps.default;
-      return !!(shared && typeof shared === 'object' && Object.keys(shared).length);
+      const sceneProfile = this._sceneFlowPathMap()[sceneKey];
+      if (sceneProfile) {
+        if (this._lastAppliedSceneFlowProfile !== sceneKey) {
+          this._applyPathProfile(sceneProfile, sceneKey);
+        }
+        return;
+      }
+      if (this._lastAppliedSceneFlowProfile !== '__config__') {
+        const fallbackProfile = profileFromConfigPaths(this._config.paths);
+        this._applyPathProfile(fallbackProfile, '__config__');
+      }
     }
 
     _applyComponentProfile(profile, marker) {
@@ -3618,15 +2662,11 @@
         });
         if (this._setSvgAttrs(target, attrs)) applied = true;
       });
-      // Always keep % / arrow glued beside kW. Skip the other auto-fitters when
-      // the user has a custom layout so guides and label stacks stay put.
       if (this._alignCompactValueRows()) applied = true;
-      if (!this._hasUserComponentLayout()) {
-        if (this._alignLabelPowerColumns()) applied = true;
-        if (this._fitTextBlocksToViewBox()) applied = true;
-        if (this._alignCompactValueRows()) applied = true;
-        if (this._alignGuideTextClearance()) applied = true;
-      }
+      if (this._alignLabelPowerColumns()) applied = true;
+      if (this._fitTextBlocksToViewBox()) applied = true;
+      if (this._alignCompactValueRows()) applied = true;
+      if (this._alignGuideTextClearance()) applied = true;
       if (applied && marker) this._lastAppliedSceneFlowComponentProfile = marker;
       return applied;
     }
@@ -3737,7 +2777,7 @@
       // Above the unit the text is centred as far as the home guide allows:
       // that guide drops onto the distribution box just left of the unit.
       const homeGuide = profile['load-guide'];
-      const homeGuideX = homeGuide ? homeGuide.x1 + sceneLayoutFor(this._config).layoutOrigins.load.x - origin.x : -Infinity;
+      const homeGuideX = homeGuide ? homeGuide.x1 + FLOW_LAYOUT_ORIGINS.load.x - origin.x : -Infinity;
       const aboveLayout = (above) => {
         const x = shiftToFit(Math.max(0, homeGuideX + 4 + halfWidth));
         const guideX = clamp(x, -HEAT_PUMP_ICON.right + 10, HEAT_PUMP_ICON.right - 10);
@@ -3923,80 +2963,28 @@
       return applied;
     }
 
-    _resolveSceneComponentProfile(sceneKey) {
-      return resolveSceneComponentProfile(this._sceneFlowComponentMap(), sceneKey);
-    }
-
     _applySceneFlowComponents(sceneHref) {
       const sceneKey = sceneProfileKey(sceneHref);
-      const sceneProfile = resolveSceneComponentProfile(this._sceneFlowComponentMap(), sceneKey);
-      if (!sceneProfile || !Object.keys(sceneProfile).length) return;
-      const marker = `${sceneKey}:${JSON.stringify(sceneProfile)}`;
-      if (this._lastAppliedSceneFlowComponentProfile === marker) return;
-      this._applyComponentProfile(sceneProfile, marker);
-    }
-
-    _hasUserHeatPumpLayout() {
-      const nodes = (this._config && this._config.scene_node_map) || {};
-      const comps = (this._config && this._config.scene_component_map) || {};
-      if (nodes['*']?.['heat-pump'] || nodes.default?.['heat-pump']) return true;
-      const shared = comps['*'] || comps.default || {};
-      return !!(shared['heat-pump-label'] || shared['heat-pump-power'] || shared['heat-pump-guide']);
+      const map = this._sceneFlowComponentMap();
+      const sceneProfile = map[sceneKey] || map['scene_day_clear_idle.png'];
+      const marker = map[sceneKey] ? sceneKey : 'scene_day_clear_idle.png';
+      if (!sceneProfile) return;
+      if (this._lastAppliedSceneFlowComponentProfile !== marker) {
+        this._applyComponentProfile(sceneProfile, marker);
+      }
     }
 
     _renderStatic() {
       const cfg = this._config;
       const p = this._initialPathProfile();
-      const initialBackground = configuredSceneUrl(cfg.background, cfg.background_asset_base, cfg);
+      const initialBackground = configuredSceneUrl(cfg.background, cfg.background_asset_base, !!cfg.entities.heat_pump_power);
       const showLabelsClass = cfg.show_labels ? '' : 'hide-labels';
       const titleText = String(cfg.title || '');
       const titleHtml = (cfg.show_header !== false && titleText) ? `<div class="card-title">${titleText}</div>` : '';
       const sceneScale = clamp(safeNum(cfg.scene_scale, 1), 0.6, 1.4);
       const fontScale = clamp(safeNum(cfg.font_scale, 1), 0.75, 1.35);
       const backgroundDim = clamp(safeNum(cfg.background_dim, 1), 0, 1);
-      const inactiveOpacity = clamp(safeNum(cfg.inactive_label_opacity, 0.62), 0.15, 1);
-      // Layout coords for nodes/overlays stay 600×460. Outer frame aspect is adjustable.
-      const designW = 600;
-      const designH = 460;
-      const frameW = clamp(safeNum(cfg.scene_frame_width, 600), 400, 900);
-      const frameH = clamp(safeNum(cfg.scene_frame_height, 460), 280, 640);
-      let padTop = clamp(safeNum(cfg.scene_pad_top, 0), -150, 180);
-      let padBottom = clamp(safeNum(cfg.scene_pad_bottom, 0), -150, 180);
-      // Positive = solid matte inset in the outer frame; negative = crop into design space.
-      const cropTop = Math.max(0, -padTop);
-      const cropBottom = Math.max(0, -padBottom);
-      let matteTop = Math.max(0, padTop);
-      let matteBottom = Math.max(0, padBottom);
-      const maxMatte = frameH - 100;
-      if (matteTop + matteBottom > maxMatte) {
-        const s = maxMatte / (matteTop + matteBottom);
-        matteTop = Math.floor(matteTop * s);
-        matteBottom = Math.floor(matteBottom * s);
-      }
-      const maxCrop = designH - 120;
-      let contentY = cropTop;
-      let contentH = designH - cropTop - cropBottom;
-      if (contentH < 120) {
-        contentY = Math.min(contentY, designH - 120);
-        contentH = 120;
-      }
-      if (contentH > maxCrop + 120) {
-        contentH = designH - contentY - Math.min(cropBottom, designH - contentY - 120);
-      }
-      const innerY = matteTop;
-      const innerH = Math.max(100, frameH - matteTop - matteBottom);
-      const matteColor = cssHexColor(cfg.scene_matte_color, '')
-        || 'var(--ha-card-background, var(--card-background-color, #1c1c1c))';
       const pathD = (id, configKey) => p[id] || cfg.paths?.[configKey] || DEFAULT_CONFIG.paths[configKey];
-      const layoutSceneKey = sceneProfileKey(cfg.background);
-      const nodeAt = (key) => resolveNodeOrigin(cfg, key, layoutSceneKey);
-      const solarAt = nodeAt('solar');
-      const gridAt = nodeAt('grid');
-      const loadAt = nodeAt('load');
-      const batteryAt = nodeAt('battery');
-      const evAt = nodeAt('ev');
-      const ev2At = nodeAt('ev2');
-      const heatPumpAt = nodeAt('heat-pump');
       this._lastAppliedSceneFlowProfile = '';
       this._lastAppliedSceneFlowComponentProfile = '';
       this._heatPumpFitKey = '';
@@ -4004,71 +2992,36 @@
       this._elCache = new Map();
       this._flowLinesCache = null;
       this._syncedFlowAnimations = new WeakSet();
-      const vbX = (frameW / 2) - ((frameW / 2) / sceneScale);
-      const vbY = (frameH / 2) - ((frameH / 2) / sceneScale);
-      const vbW = frameW / sceneScale;
-      const vbH = frameH / sceneScale;
 
       this.shadowRoot.innerHTML = `
         <style>
           :host {
             display: block;
-            width: 100%;
-            height: auto;
-            background: transparent;
-            --flow-inactive-opacity: ${inactiveOpacity};
-            ${wireColorVars(cfg)};
           }
           ha-card {
-            display: block;
-            width: 100%;
-            height: auto;
             overflow: hidden;
-            background: transparent !important;
-            padding: 0 !important;
-            margin: 0 !important;
-            box-shadow: none;
-            border: 0 !important;
-            border-radius: 12px;
           }
           .wrap {
-            display: flex;
-            flex-direction: column;
-            width: 100%;
-            height: auto;
-            box-sizing: border-box;
             padding: 0;
             --flow-font-scale: ${fontScale};
-            background: transparent;
-            line-height: 0;
           }
           .card-title {
-            flex: 0 0 auto;
             font-size: calc(14px * var(--flow-font-scale));
             font-weight: 600;
             letter-spacing: 0.04em;
             padding: 14px 14px 8px;
             color: var(--primary-text-color);
-            line-height: 1.3;
           }
           .scene {
-            flex: 0 0 auto;
             padding: 0;
-            margin: 0;
-            width: 100%;
-            aspect-ratio: ${frameW} / ${frameH};
-            line-height: 0;
           }
           svg {
             width: 100%;
-            height: 100%;
+            height: auto;
             display: block;
-            border-radius: 12px;
+            border-radius: 16px;
             border: 0;
-            background: transparent;
-          }
-          .scene-matte {
-            fill: ${matteColor};
+            background: #020617;
           }
           .flow-scene-dim {
             fill: #020817;
@@ -4123,25 +3076,6 @@
           .flow-node-bg.active {
             fill: rgba(255,255,255,0.72);
             filter: drop-shadow(0 0 6px rgba(255,255,255,0.35));
-          }
-          /* Inverter hub is editor-only — never show a marker on the live card. */
-          .flow-node-bg.inverter-hub,
-          #inverter-node-group {
-            display: none !important;
-          }
-          .flow-node[data-node-action],
-          .scene-overlay-hit {
-            cursor: pointer;
-          }
-          /* Overlay art is mostly transparent but SVG <image> still hits the
-             full box — keep images inert and only use a tight hit rect. */
-          .scene-overlay,
-          .scene-overlay image {
-            pointer-events: none;
-          }
-          .scene-overlay-hit {
-            pointer-events: auto;
-            fill: transparent;
           }
           .flow-node-guide {
             stroke: rgba(214, 218, 224, 0.48);
@@ -4230,33 +3164,26 @@
           .flow-node.inactive .flow-pct,
           .flow-node.inactive .flow-arrow,
           .flow-node.inactive .flow-status {
-            fill: rgba(203, 213, 225, 0.95) !important;
-            opacity: var(--flow-inactive-opacity, 0.62);
-            text-shadow: 0 1px 2px rgba(2, 6, 23, 0.45);
-            filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.55));
+            fill: rgba(148, 163, 184, 0.72) !important;
+            opacity: 0.45;
+            text-shadow: none;
+            filter: none;
           }
           .flow-node.inactive .flow-node-guide {
-            opacity: calc(var(--flow-inactive-opacity, 0.62) * 0.85);
+            opacity: 0.48;
           }
-          /* Battery stays fully readable whenever the pack is online — idle /
-             100% full must not hide the name or kW (only the node glow dims). */
-          #battery-node-group.inactive .flow-label,
-          #battery-node-group.inactive .flow-power,
-          #battery-node-group.inactive .flow-pct,
-          #battery-node-group.inactive .flow-arrow {
+          .flow-node.inactive #flow-battery-arrow {
+            fill: #2ee89b !important;
+            opacity: 0.95;
+            filter: drop-shadow(0 0 5px rgba(46, 232, 155, 0.46));
+          }
+          .flow-node.inactive #flow-battery-pct {
             fill: #f8fafc !important;
             opacity: 0.95;
             text-shadow: 0 1px 2px rgba(2, 6, 23, 0.55);
             filter: drop-shadow(0 0 4px rgba(0, 0, 0, 0.95))
                     drop-shadow(0 0 10px rgba(0, 0, 0, 0.78))
                     drop-shadow(0 0 16px rgba(0, 0, 0, 0.52));
-          }
-          #battery-node-group.inactive .flow-arrow {
-            fill: #2ee89b !important;
-            filter: drop-shadow(0 0 5px rgba(46, 232, 155, 0.46));
-          }
-          #battery-node-group.inactive .flow-label {
-            fill: rgba(198, 202, 208, 0.78) !important;
           }
           .ev-hidden {
             display: none;
@@ -4272,24 +3199,16 @@
           }
           .flow-line {
             fill: none;
-            stroke: rgba(190, 190, 190, 0.55);
+            stroke: rgba(190, 190, 190, 0.22);
             stroke-width: 1.95;
-            /* Idle paths stay faintly visible so dragged layout is obvious. */
-            opacity: 0.35;
+            opacity: 0;
             stroke-linecap: round;
             stroke-linejoin: round;
             transition: opacity 0.18s ease;
           }
           .flow-line.active {
-            opacity: 0.85;
+            opacity: 0.7;
           }
-          .flow-line.active.flow-solar { stroke: var(--wire-solar); }
-          .flow-line.active.flow-green { stroke: var(--wire-battery); }
-          .flow-line.active.flow-home { stroke: var(--wire-home); }
-          .flow-line.active.flow-grid,
-          .flow-line.active.flow-broken { stroke: var(--wire-grid); }
-          .flow-line.active.flow-vehicle { stroke: var(--wire-vehicle); }
-          .flow-line.active.flow-amber { stroke: var(--wire-heat); }
           .flow-trail-group {
             display: none;
             pointer-events: none;
@@ -4317,13 +3236,10 @@
             animation-name: flowStreamReverse;
             opacity: var(--trail-opacity-reverse);
           }
-          .flow-trail-group.active.flow-solar { color: var(--wire-solar); }
-          .flow-trail-group.active.flow-green { color: var(--wire-battery); }
-          .flow-trail-group.active.flow-home { color: var(--wire-home); }
-          .flow-trail-group.active.flow-grid,
-          .flow-trail-group.active.flow-broken { color: var(--wire-grid); }
-          .flow-trail-group.active.flow-vehicle { color: var(--wire-vehicle); }
-          .flow-trail-group.active.flow-amber { color: var(--wire-heat); }
+          .flow-trail-group.active.flow-solar { color: #ffe066; }
+          .flow-trail-group.active.flow-green { color: #4ade80; }
+          .flow-trail-group.active.flow-broken { color: #ff5d73; }
+          .flow-trail-group.active.flow-amber { color: #fb923c; }
           .hide-labels .flow-label,
           .hide-labels .flow-power,
           .hide-labels .flow-pct,
@@ -4346,22 +3262,17 @@
           @media (prefers-reduced-motion: reduce) {
             .flow-trail-group.active { display: none; }
             .flow-line.active { opacity: 0.85; }
-            .flow-line.active.flow-solar { stroke: var(--wire-solar); }
-            .flow-line.active.flow-green { stroke: var(--wire-battery); }
-            .flow-line.active.flow-home { stroke: var(--wire-home); }
-            .flow-line.active.flow-grid,
-            .flow-line.active.flow-broken { stroke: var(--wire-grid); }
-            .flow-line.active.flow-vehicle { stroke: var(--wire-vehicle); }
-            .flow-line.active.flow-amber { stroke: var(--wire-heat); }
+            .flow-line.active.flow-solar { stroke: #ffe066; }
+            .flow-line.active.flow-green { stroke: #4ade80; }
+            .flow-line.active.flow-broken { stroke: #ff5d73; }
+            .flow-line.active.flow-amber { stroke: #fb923c; }
           }
         </style>
         <ha-card>
-          <div class="wrap ${showLabelsClass}" data-scene-tone="afternoon" style="--scene-aspect: ${frameW} / ${frameH};">
+          <div class="wrap ${showLabelsClass}" data-scene-tone="afternoon">
             ${titleHtml}
             <div class="scene">
-              <svg viewBox="${vbX} ${vbY} ${vbW} ${vbH}">
-                <rect class="scene-matte" x="0" y="0" width="${frameW}" height="${frameH}"></rect>
-                <svg x="0" y="${innerY}" width="${frameW}" height="${innerH}" viewBox="0 ${contentY} ${designW} ${contentH}" preserveAspectRatio="xMidYMid meet">
+              <svg viewBox="${300 - (300 / sceneScale)} ${230 - (230 / sceneScale)} ${600 / sceneScale} ${460 / sceneScale}">
                 <defs>
                   <linearGradient id="flow-sky-fade" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stop-color="#020817" stop-opacity="0.9"></stop>
@@ -4378,12 +3289,12 @@
                     <stop offset="100%" stop-color="#020817" stop-opacity="0.78"></stop>
                   </radialGradient>
                 </defs>
-                <image id="flow-scene-image" href="${initialBackground}" x="0" y="0" width="${designW}" height="${designH}" preserveAspectRatio="xMidYMid slice"></image>
+                <image id="flow-scene-image" href="${initialBackground}" x="0" y="0" width="600" height="460" preserveAspectRatio="xMidYMid slice"></image>
                 <g class="flow-background-dim" opacity="${backgroundDim}">
-                  <rect class="flow-scene-dim" x="0" y="0" width="${designW}" height="${designH}"></rect>
-                  <rect class="flow-sky-dim" x="0" y="0" width="${designW}" height="${designH * 0.565}"></rect>
-                  <rect class="flow-bottom-dim" x="0" y="${designH * 0.5}" width="${designW}" height="${designH * 0.5}"></rect>
-                  <rect class="flow-vignette" x="0" y="0" width="${designW}" height="${designH}"></rect>
+                  <rect class="flow-scene-dim" x="0" y="0" width="600" height="460"></rect>
+                  <rect class="flow-sky-dim" x="0" y="0" width="600" height="260"></rect>
+                  <rect class="flow-bottom-dim" x="0" y="230" width="600" height="230"></rect>
+                  <rect class="flow-vignette" x="0" y="0" width="600" height="460"></rect>
                 </g>
 
                 ${flowPathMarkup('line-solar-load', pathD('line-solar-load', 'line_solar_load'))}
@@ -4391,14 +3302,13 @@
                 ${flowPathMarkup('line-battery-load', pathD('line-battery-load', 'line_battery_load'))}
                 ${flowPathMarkup('line-junction-home-load', pathD('line-junction-home-load', 'line_junction_home_load'))}
                 ${flowPathMarkup('line-wallbox-ev', pathD('line-wallbox-ev', 'line_wallbox_ev'))}
-                ${(cfg.entities.ev2_power || cfg.entities.ev2_battery || cfg.entities.ev2_charge_switch || cfg.entities.ev2_presence || cfg.ev2_label)
-                  ? flowPathMarkup('line-wallbox-ev2', pathD('line-wallbox-ev2', 'line_wallbox_ev2'))
-                  : ''}
-                ${cfg.entities.heat_pump_power
-                  ? flowPathMarkup('line-heat-pump', pathD('line-heat-pump', 'line_heat_pump'))
-                  : ''}
+                ${flowPathMarkup('line-wallbox-ev2', pathD('line-wallbox-ev2', 'line_wallbox_ev2'))}
+                ${flowPathMarkup('line-heat-pump', pathD('line-heat-pump', 'line_heat_pump'))}
+                ${flowPathMarkup('line-solar-grid', pathD('line-solar-grid', 'line_solar_grid'))}
+                ${flowPathMarkup('line-solar-battery', pathD('line-solar-battery', 'line_solar_battery'))}
+                ${flowPathMarkup('line-grid-battery', pathD('line-grid-battery', 'line_grid_battery'))}
 
-                <g class="flow-node heat-pump-hidden" id="heat-pump-node-group" data-node-action="heat-pump" transform="translate(${heatPumpAt.x}, ${heatPumpAt.y})">
+                <g class="flow-node heat-pump-hidden" id="heat-pump-node-group" transform="translate(445, 365)">
                   <image id="heat-pump-icon" href="${joinAsset(cfg.background_asset_base, 'heat_pump_icon_day.png')}" x="-35" y="-54" width="70" height="54" preserveAspectRatio="xMidYMax meet"></image>
                   <circle class="flow-node-bg" id="node-heat-pump-bg" cx="0" cy="0" r="5"></circle>
                   <line class="flow-node-guide" id="flow-heat-pump-guide" x1="38" y1="-27" x2="48" y2="-27"></line>
@@ -4407,7 +3317,7 @@
                   <text class="flow-status" id="flow-heat-pump-status" x="0" y="-62"></text>
                 </g>
 
-                <g class="flow-node" id="solar-node-group" data-node-action="solar" transform="translate(${solarAt.x}, ${solarAt.y})">
+                <g class="flow-node" transform="translate(286, 155)">
                   <circle class="flow-node-bg" id="node-solar-bg" cx="0" cy="0" r="5"></circle>
                   <line class="flow-node-guide" id="flow-solar-guide" x1="0" y1="-92" x2="0" y2="-12"></line>
                   <text class="flow-label" id="flow-solar-label" x="0" y="-96">${this._t('card.node.solar', 'Solare')}</text>
@@ -4429,7 +3339,7 @@
                   <text class="roof-meta roof-meta-value" id="flow-roof-b-current" x="334" y="248">0 A</text>
                 </g>
 
-                <g class="flow-node" id="grid-node-group" data-node-action="grid" transform="translate(${gridAt.x}, ${gridAt.y})">
+                <g class="flow-node" transform="translate(448, 336)">
                   <circle class="flow-node-bg" id="node-grid-bg" cx="0" cy="0" r="5"></circle>
                   <line class="flow-node-guide" id="flow-grid-guide" x1="0" y1="12" x2="0" y2="42"></line>
                   <text class="flow-label" id="flow-grid-label" x="6" y="67">${this._t('card.node.grid', 'Rete')}</text>
@@ -4437,7 +3347,7 @@
                   <text class="flow-status" id="flow-grid-status" x="6" y="100">${this._t('card.status.connected', 'CONNESSA')}</text>
                 </g>
 
-                <g class="flow-node" id="load-node-group" data-node-action="load" transform="translate(${loadAt.x}, ${loadAt.y})">
+                <g class="flow-node" transform="translate(465, 247)">
                   <circle class="flow-node-bg" id="node-load-bg" cx="0" cy="0" r="5"></circle>
                   <line class="flow-node-guide" id="flow-load-guide" x1="0" y1="-84" x2="0" y2="-12"></line>
                   <text class="flow-label" id="flow-load-label" x="0" y="-96">${this._t('card.node.home', 'Casa')}</text>
@@ -4445,7 +3355,7 @@
                   <text class="flow-status" id="flow-load-status" x="0" y="-62">${this._t('card.status.consuming', 'IN CONSUMO')}</text>
                 </g>
 
-                <g class="flow-node" id="battery-node-group" data-node-action="battery" transform="translate(${batteryAt.x}, ${batteryAt.y})">
+                <g class="flow-node" id="battery-node-group" transform="translate(314, 330)">
                   <circle class="flow-node-bg" id="node-battery-bg" cx="0" cy="0" r="5"></circle>
                   <line class="flow-node-guide" id="flow-battery-guide" x1="0" y1="12" x2="0" y2="42"></line>
                   <text class="flow-label" id="flow-battery-label" x="0" y="67">${this._t('card.node.battery', 'Batteria')}</text>
@@ -4455,7 +3365,7 @@
                   <text class="flow-status" id="flow-battery-status" x="0" y="118">${this._t('card.status.waiting', 'IN ATTESA')}</text>
                 </g>
 
-                <g class="flow-node" id="ev-node-group" data-node-action="ev" transform="translate(${evAt.x}, ${evAt.y})">
+                <g class="flow-node" id="ev-node-group" transform="translate(184, 332)">
                   <circle class="flow-node-bg" id="node-ev-bg" cx="0" cy="0" r="5"></circle>
                   <line class="flow-node-guide" id="flow-ev-guide" x1="0" y1="12" x2="0" y2="42"></line>
                   <text class="flow-label" id="flow-ev-label" x="0" y="61">${this._t('card.node.ev', 'EV')}</text>
@@ -4465,7 +3375,7 @@
                   <text class="flow-status" id="flow-ev-status" x="0" y="110">${this._t('card.status.off', 'OFF')}</text>
                 </g>
 
-                <g class="flow-node ev-hidden" id="ev2-node-group" data-node-action="ev2" transform="translate(${ev2At.x}, ${ev2At.y})">
+                <g class="flow-node ev-hidden" id="ev2-node-group" transform="translate(106, 316)">
                   <circle class="flow-node-bg" id="node-ev2-bg" cx="0" cy="0" r="5"></circle>
                   <line class="flow-node-guide" id="flow-ev2-guide" x1="0" y1="-18" x2="0" y2="12"></line>
                   <text class="flow-label" id="flow-ev2-label" x="0" y="-26">EV 2</text>
@@ -4474,299 +3384,12 @@
                   <text class="flow-pct" id="flow-ev2-pct" x="16" y="-8" text-anchor="start">--%</text>
                   <text class="flow-status" id="flow-ev2-status" x="0" y="24">${this._t('card.status.off', 'OFF')}</text>
                 </g>
-
-                ${this._overlayMarkup(cfg)}
-                </svg>
               </svg>
             </div>
           </div>
         </ha-card>
       `;
       this._initialized = true;
-      this._bindInteractiveActions();
-      this._updateOverlays();
-    }
-
-    _setSvgImageHref(img, url) {
-      if (!img) return;
-      const next = String(url || '');
-      if (!next) {
-        img.removeAttribute('href');
-        img.removeAttributeNS('http://www.w3.org/1999/xlink', 'href');
-        return;
-      }
-      if (img.getAttribute('href') !== next) img.setAttribute('href', next);
-      // Safari / older WebKit still resolve SVG <image> via xlink:href.
-      try {
-        if (img.getAttributeNS('http://www.w3.org/1999/xlink', 'href') !== next) {
-          img.setAttributeNS('http://www.w3.org/1999/xlink', 'href', next);
-        }
-      } catch (_) { /* ignore */ }
-    }
-
-    _overlayHitBox(raw, x, y, w, h) {
-      // Explicit hit box wins; otherwise map the tank content region inside the
-      // 1344×756 frame overlays (approx opaque bbox) into the placed image box.
-      if (raw?.hit_x != null || raw?.hit_y != null || raw?.hit_width != null || raw?.hit_height != null) {
-        return {
-          x: safeNum(raw.hit_x, x),
-          y: safeNum(raw.hit_y, y),
-          width: Math.max(8, safeNum(raw.hit_width, 40)),
-          height: Math.max(8, safeNum(raw.hit_height, 40))
-        };
-      }
-      const fx = clamp(safeNum(raw?.hit_norm_x, 1000 / 1344), 0, 1);
-      const fy = clamp(safeNum(raw?.hit_norm_y, 388 / 756), 0, 1);
-      const fw = clamp(safeNum(raw?.hit_norm_width, 97 / 1344), 0.01, 1);
-      const fh = clamp(safeNum(raw?.hit_norm_height, 106 / 756), 0.01, 1);
-      const padX = w * 0.01;
-      const padY = h * 0.01;
-      return {
-        x: x + (w * fx) - padX,
-        y: y + (h * fy) - padY,
-        width: (w * fw) + (padX * 2),
-        height: (h * fh) + (padY * 2)
-      };
-    }
-
-    _overlayMarkup(cfg) {
-      const overlays = Array.isArray(cfg?.scene_overlays) ? cfg.scene_overlays : [];
-      if (!overlays.length) return '';
-      return overlays.map((raw) => {
-        const id = String(raw?.id || 'overlay').replace(/[^a-zA-Z0-9_-]/g, '_') || 'overlay';
-        const x = safeNum(raw?.x, 0);
-        const y = safeNum(raw?.y, 0);
-        // Default box matches the scene viewBox. Callers can override x/y/w/h
-        // when overlay art uses a different framing than the live background.
-        const w = safeNum(raw?.width, 600);
-        const h = safeNum(raw?.height, 460);
-        const fit = safePreserveAspectRatio(raw?.preserve_aspect_ratio);
-        const clickable = !!(raw?.tap_action || raw?.double_tap_action || raw?.entity);
-        const level = this._overlayLevelPercent(raw);
-        const initialHref = this._pickOverlayFrame(raw, level);
-        const hrefAttr = initialHref ? ` href="${escapeHtml(initialHref)}"` : '';
-        const hit = clickable ? this._overlayHitBox(raw, x, y, w, h) : null;
-        const hitMarkup = hit
-          ? `<rect class="scene-overlay-hit" data-overlay-action="${id}" x="${hit.x}" y="${hit.y}" width="${hit.width}" height="${hit.height}"></rect>`
-          : '';
-        return `
-                <g class="scene-overlay" id="scene-overlay-${id}" data-overlay-id="${id}">
-                  <image id="scene-overlay-image-${id}"${hrefAttr} x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="${escapeHtml(fit)}"></image>
-                  ${hitMarkup}
-                </g>`;
-      }).join('');
-    }
-
-    _bindInteractiveActions() {
-      const root = this.shadowRoot;
-      if (!root) return;
-      root.querySelectorAll('[data-node-action]').forEach((el) => {
-        el.addEventListener('click', (ev) => this._onNodeActionClick(ev, 'tap'));
-        el.addEventListener('dblclick', (ev) => this._onNodeActionClick(ev, 'double_tap'));
-      });
-      root.querySelectorAll('[data-overlay-action]').forEach((el) => {
-        el.addEventListener('click', (ev) => this._onOverlayActionClick(ev, 'tap'));
-        el.addEventListener('dblclick', (ev) => this._onOverlayActionClick(ev, 'double_tap'));
-      });
-    }
-
-    _onNodeActionClick(ev, kind) {
-      const group = ev.currentTarget;
-      const nodeKey = group?.getAttribute?.('data-node-action');
-      if (!nodeKey) return;
-      ev.stopPropagation();
-      if (kind === 'double_tap') {
-        clearTimeout(this._nodeClickTimers[nodeKey]);
-        delete this._nodeClickTimers[nodeKey];
-        this._runNodeAction(nodeKey, 'double_tap');
-        return;
-      }
-      clearTimeout(this._nodeClickTimers[nodeKey]);
-      this._nodeClickTimers[nodeKey] = setTimeout(() => {
-        delete this._nodeClickTimers[nodeKey];
-        this._runNodeAction(nodeKey, 'tap');
-      }, 280);
-    }
-
-    _onOverlayActionClick(ev, kind) {
-      const group = ev.currentTarget;
-      const overlayId = group?.getAttribute?.('data-overlay-action');
-      if (!overlayId) return;
-      ev.preventDefault();
-      ev.stopPropagation();
-      if (kind === 'double_tap') {
-        clearTimeout(this._overlayClickTimers[overlayId]);
-        delete this._overlayClickTimers[overlayId];
-        this._runOverlayAction(overlayId, 'double_tap');
-        return;
-      }
-      clearTimeout(this._overlayClickTimers[overlayId]);
-      this._overlayClickTimers[overlayId] = setTimeout(() => {
-        delete this._overlayClickTimers[overlayId];
-        this._runOverlayAction(overlayId, 'tap');
-      }, 280);
-    }
-
-    _defaultEntityForNode(nodeKey) {
-      const e = this._config?.entities || {};
-      switch (nodeKey) {
-        case 'solar': return e.solar_power || '';
-        case 'grid': return e.grid_power || e.grid_import_power || '';
-        case 'load': return e.load_power || '';
-        case 'battery': return e.battery_level || e.battery_power || '';
-        case 'ev': return e.ev_battery || e.ev_power || '';
-        case 'ev2': return e.ev2_battery || e.ev2_power || '';
-        case 'heat-pump': return e.heat_pump_power || '';
-        default: return '';
-      }
-    }
-
-    _defaultActionForNode(nodeKey, kind) {
-      const entity = this._defaultEntityForNode(nodeKey);
-      if (!entity) return { action: 'none' };
-      if (kind === 'double_tap') {
-        return {
-          action: 'navigate',
-          navigation_path: `/history?entity_id=${encodeURIComponent(entity)}`
-        };
-      }
-      return { action: 'more-info', entity };
-    }
-
-    _resolveNodeAction(nodeKey, kind) {
-      const configured = this._config?.node_actions?.[nodeKey];
-      const key = kind === 'double_tap' ? 'double_tap_action' : 'tap_action';
-      if (configured && configured[key]) return configured[key];
-      // Allow shorthand: node_actions.solar = { action: 'more-info', entity: '...' }
-      if (configured && configured.action && kind === 'tap' && !configured.tap_action) {
-        return configured;
-      }
-      return this._defaultActionForNode(nodeKey, kind);
-    }
-
-    _runNodeAction(nodeKey, kind) {
-      this._performAction(this._resolveNodeAction(nodeKey, kind), this._defaultEntityForNode(nodeKey));
-    }
-
-    _findOverlayConfig(overlayId) {
-      const overlays = Array.isArray(this._config?.scene_overlays) ? this._config.scene_overlays : [];
-      return overlays.find((o) => String(o?.id || '').replace(/[^a-zA-Z0-9_-]/g, '_') === overlayId) || null;
-    }
-
-    _runOverlayAction(overlayId, kind) {
-      const overlay = this._findOverlayConfig(overlayId);
-      if (!overlay) return;
-      const key = kind === 'double_tap' ? 'double_tap_action' : 'tap_action';
-      let action = overlay[key];
-      if (!action && kind === 'tap' && overlay.entity) {
-        action = { action: 'more-info', entity: overlay.entity };
-      } else if (!action && kind === 'double_tap' && overlay.entity) {
-        action = {
-          action: 'navigate',
-          navigation_path: `/history?entity_id=${encodeURIComponent(overlay.entity)}`
-        };
-      }
-      if (!action) return;
-      this._performAction(action, overlay.entity || '');
-    }
-
-    _performAction(actionCfg, fallbackEntity) {
-      const action = String(actionCfg?.action || 'none').toLowerCase();
-      if (!action || action === 'none') return;
-      const entity = String(actionCfg?.entity || fallbackEntity || '').trim();
-      if (action === 'more-info') {
-        if (!entity) return;
-        const event = new Event('hass-more-info', { bubbles: true, composed: true });
-        event.detail = { entityId: entity };
-        this.dispatchEvent(event);
-        return;
-      }
-      if (action === 'navigate') {
-        const path = String(actionCfg?.navigation_path || '').trim();
-        if (!path) return;
-        history.pushState(null, '', path);
-        const event = new Event('location-changed', { bubbles: true, composed: true });
-        event.detail = { replace: false };
-        window.dispatchEvent(event);
-        return;
-      }
-      if (action === 'url') {
-        const url = String(actionCfg?.url_path || actionCfg?.url || '').trim();
-        if (!url) return;
-        let parsed;
-        try {
-          parsed = new URL(url, window.location.origin);
-        } catch (err) {
-          return;
-        }
-        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return;
-        window.open(parsed.href, String(actionCfg?.target || '_blank'));
-      }
-    }
-
-    _overlayLevelPercent(overlay) {
-      const entityId = String(overlay?.entity || '').trim();
-      if (!entityId) return Number.NaN;
-      const st = this._entityState(entityId);
-      if (!st) return Number.NaN;
-      let value = safeNum(st.state, Number.NaN);
-      if (!Number.isFinite(value)) return Number.NaN;
-      const unit = String(st.attributes?.unit_of_measurement || '').trim().toLowerCase();
-      // A 0–1 reading is a fraction only for a ratio (or unitless) sensor.
-      // Metres, litres and other units in that range stay as they are.
-      const ratio = !unit || unit === '1' || unit.includes('ratio');
-      if (ratio && !unit.includes('%') && value >= 0 && value <= 1.0001) value *= 100;
-      return clamp(value, 0, 100);
-    }
-
-    _pickOverlayFrame(overlay, levelPct) {
-      const frames = Array.isArray(overlay?.frames) ? overlay.frames.slice() : [];
-      if (!frames.length) return String(overlay?.image || '');
-      frames.sort((a, b) => safeNum(a?.max, 0) - safeNum(b?.max, 0));
-      if (!Number.isFinite(levelPct)) return String(frames[0]?.image || '');
-      let chosen = frames[0];
-      for (const frame of frames) {
-        chosen = frame;
-        if (levelPct <= safeNum(frame?.max, 100)) break;
-      }
-      return String(chosen?.image || '');
-    }
-
-    _updateOverlays() {
-      const overlays = Array.isArray(this._config?.scene_overlays) ? this._config.scene_overlays : [];
-      if (!overlays.length) return;
-      if (!this._overlayFrameCache) this._overlayFrameCache = {};
-      overlays.forEach((overlay) => {
-        const id = String(overlay?.id || 'overlay').replace(/[^a-zA-Z0-9_-]/g, '_') || 'overlay';
-        const img = this._query(`#scene-overlay-image-${id}`);
-        if (!img) return;
-        const mode = String(overlay?.mode || 'frames').toLowerCase();
-        const level = this._overlayLevelPercent(overlay);
-        let href = '';
-        if (mode === 'clip' && overlay?.image) {
-          href = String(overlay.image);
-          const fullH = safeNum(overlay.height, 337.5);
-          const y0 = safeNum(overlay.y, 0);
-          if (Number.isFinite(level)) {
-            const visible = fullH * (level / 100);
-            const clipY = y0 + (fullH - visible);
-            img.setAttribute('y', String(clipY));
-            img.setAttribute('height', String(Math.max(0.1, visible)));
-            // Keep source top aligned inside the visible window via preserveAspectRatio.
-          }
-        } else {
-          href = this._pickOverlayFrame(overlay, level);
-        }
-        if (this._overlayFrameCache[id] !== href) {
-          this._overlayFrameCache[id] = href;
-          this._setSvgImageHref(img, href);
-        }
-        const group = this._query(`#scene-overlay-${id}`);
-        if (group) {
-          group.style.opacity = href ? '1' : '0';
-          group.style.display = href ? '' : 'none';
-        }
-      });
     }
 
     _renderDynamic() {
@@ -4899,9 +3522,7 @@
         ev2NodeGroup.classList.toggle('ev-hidden', !ev2.configured || (evHideIdle && !(ev2.power > 0 || ev2.switchOn || ev2.present)));
       }
       if (batteryNodeGroup) {
-        // Hide the whole battery stack only when offline / unconfigured —
-        // idle or 100% full must still show name + kW.
-        batteryNodeGroup.classList.toggle('battery-hidden', !batteryConfigured || !this._isBatteryOnline());
+        batteryNodeGroup.classList.toggle('battery-hidden', !batteryConfigured);
       }
       if (heatPumpNodeGroup) {
         heatPumpNodeGroup.classList.toggle('heat-pump-hidden', !heatPumpConfigured);
@@ -4921,8 +3542,6 @@
       // custom ev2_only image drawn from the dual scene lines up.
       const layoutHref = ev2KeepPosition ? this._resolveBackground(evSceneActive, true, false) : sceneHref;
       this._setBackground(sceneHref);
-      this._applyBackgroundFit();
-      this._applySceneNodeOrigins(layoutHref);
       this._applySceneFlowPaths(layoutHref);
       this._applySceneFlowComponents(layoutHref);
       // Heat pump sprite. Rain covers storm/snow too since there's no separate
@@ -4936,9 +3555,14 @@
           ? 'heat_pump_icon_rain.png'
           : 'heat_pump_icon_day.png';
       this._setHeatPumpIcon(joinAsset(cfg.background_asset_base, heatPumpIconFile));
-      const heatPumpIconEl = this.shadowRoot.querySelector('#heat-pump-icon');
-      if (heatPumpIconEl) heatPumpIconEl.style.display = heatPumpIconVisible(cfg) ? '' : 'none';
-      // Node placement comes from _applySceneNodeOrigins (scene_node_map + defaults).
+      // Scene-specific placement (see HEAT_PUMP_SCENE_ORIGINS).
+      if (heatPumpNodeGroup) {
+        const hpOrigin = heatPumpOrigin(sceneProfileKey(layoutHref));
+        const hpTransform = `translate(${hpOrigin.x}, ${hpOrigin.y})`;
+        if (heatPumpNodeGroup.getAttribute('transform') !== hpTransform) {
+          heatPumpNodeGroup.setAttribute('transform', hpTransform);
+        }
+      }
 
       this._setText('#flow-solar-power', this._formatKW(solarPower));
       this._setText('#flow-grid-power', this._formatKW(gridPower));
@@ -4953,9 +3577,9 @@
       this._setText('#flow-load-power', this._formatKW(loadPower));
       this._setText('#flow-heat-pump-label', cfg.heat_pump_label || this._t('card.node.heat_pump', 'Heat Pump'));
       this._setText('#flow-heat-pump-power', heatPumpConfigured ? this._formatKW(heatPumpPower) : '');
-      if (heatPumpConfigured && !this._hasUserHeatPumpLayout()) {
+      if (heatPumpConfigured) {
         const hpSceneKey = sceneProfileKey(layoutHref);
-        this._fitHeatPumpTextToViewBox(hpSceneKey, resolveNodeOrigin(cfg, 'heat-pump', hpSceneKey));
+        this._fitHeatPumpTextToViewBox(hpSceneKey, heatPumpOrigin(hpSceneKey));
       }
       this._setText('#flow-battery-power', batteryConfigured ? this._formatKW(batteryPower) : '');
       const batteryArrow = !batteryConfigured ? '' : (batteryPower > batteryMin ? '▲' : (batteryPower < -batteryMin ? '▼' : ''));
@@ -4992,7 +3616,7 @@
         this._flowLinesCache = Array.from(this.shadowRoot.querySelectorAll('.flow-line, .flow-trail-group'));
       }
       this._flowLinesCache.forEach((line) => {
-        line.classList.remove('active', 'flow-solar', 'flow-green', 'flow-home', 'flow-grid', 'flow-broken', 'flow-vehicle', 'flow-amber', 'flow-reverse');
+        line.classList.remove('active', 'flow-solar', 'flow-green', 'flow-broken', 'flow-amber', 'flow-reverse');
       });
 
       const solarPos = Math.max(0, solarPower);
@@ -5065,32 +3689,28 @@
         gridToLoadVisual = Math.min(gridImport, loadPos);
       }
 
-      // Physical wires only. Direction is animated with flow-reverse; each wire
-      // keeps its own colour. Legacy solar-grid / solar-battery /
-      // grid-battery geometries are no longer drawn.
-      // Wire geometry: optional point 0 at inverter when hub-linked; last point
-      // = device. Forward = toward device end; reverse = toward start/hub.
+      this._activatePath('line-solar-load', 'flow-solar', solarToLoad, solarMin);
+      // line-grid-load: forward = grid imports to home junction; reverse = battery exports via junction to grid.
+      // Only activate one direction at a time to avoid the two calls overwriting each other's flow-reverse flag.
+      if (batteryToGrid >= Math.max(1, Math.min(gridMin, batteryMin)) && gridImportVisual < gridMin) {
+        // Battery is exporting to grid and grid is NOT simultaneously importing above threshold:
+        // show battery→junction→grid (reverse on this path)
+        this._activatePath('line-grid-load', 'flow-green', batteryToGrid, Math.max(1, Math.min(gridMin, batteryMin)), true);
+      } else {
+        // Normal grid import (or both: grid import dominates, battery export is low/zero)
+        this._activatePath('line-grid-load', 'flow-broken', gridImportVisual, gridMin);
+      }
       const battLoadThreshold = Math.max(1, Math.min(gridMin, batteryMin));
-      const solarOntoBoard = solarToLoad + solarToFlex + solarToBattery + solarExport;
-      this._activatePath('line-solar-load', 'flow-solar', solarOntoBoard, solarMin, true);
-
-      const batteryOntoBoard = battToLoad + battToFlex + batteryToGrid;
-      const batteryIntoBank = solarToBattery + gridToBattery;
-      if (batteryIntoBank >= Math.max(batteryMin, batteryOntoBoard)) {
-        this._activatePath('line-battery-load', 'flow-green', batteryIntoBank, batteryMin, false);
-      } else {
-        this._activatePath('line-battery-load', 'flow-green', batteryOntoBoard, battLoadThreshold, true);
-      }
-
-      const gridExportTotal = solarExport + batteryToGrid;
-      if (gridExportTotal >= Math.max(1, gridMin) && gridImportVisual < gridMin) {
-        this._activatePath('line-grid-load', 'flow-grid', gridExportTotal, Math.max(1, gridMin), false);
-      } else {
-        this._activatePath('line-grid-load', 'flow-grid', gridImportVisual, gridMin, true);
-      }
+      this._activatePath('line-battery-load', 'flow-green', Math.max(battToLoad, batteryToGrid), battLoadThreshold);
 
       const homeTotal = solarToLoad + battToLoad + gridToLoadVisual;
-      this._activatePath('line-junction-home-load', 'flow-home', homeTotal, homeMin);
+      const homeCls = this._dominantFlowClass('home', solarToLoad, battToLoad, gridToLoadVisual, 'flow-solar');
+      this._activatePath('line-junction-home-load', homeCls, homeTotal, homeMin);
+
+      this._activatePath('line-solar-battery', 'flow-solar', solarToBattery, batteryMin);
+      this._activatePath('line-grid-battery', 'flow-broken', gridToBattery, batteryMin);
+      // line-solar-grid: only solar export; battery→grid is shown via line-battery-load + line-grid-load (reverse)
+      this._activatePath('line-solar-grid', 'flow-solar', solarExport, Math.max(1, gridMin));
 
       // Split the combined flexDraw pool back out between EV and heat pump,
       // proportionally to how much each actually asked for.
@@ -5104,13 +3724,33 @@
       const battToHp = battToFlex * hpShareOfFlex;
       const gridToHp = gridToFlex * hpShareOfFlex;
       const hpTotal = solarToHp + battToHp + gridToHp;
+      // EV line colour, in order of precedence:
+      //  1. Solar only (battery + grid share below 5 %, left above 10 %): yellow.
+      //  2. >= 80 % renewable AND the battery contributes at least battery_min_w: green.
+      //  3. Otherwise the source-dominant colour (yellow / green / red).
+      const evRenewableShare = evTotal > 0
+        ? (solarToEv + battToEv) / evTotal
+        : 0;
+      // Hysteresis: enter below 5 % non-solar share, leave above 10 %, so a share
+      // hovering around the boundary does not flip the colour on every update.
+      const evNonSolarShare = evTotal > 0 ? (battToEv + gridToEv) / evTotal : 1;
+      const evSolarOnly = evTotal > 0 &&
+        evNonSolarShare < (this._evSolarOnlyActive ? 0.10 : 0.05);
+      this._evSolarOnlyActive = evSolarOnly;
+      const evCls = evSolarOnly
+        ? 'flow-solar'
+        : (evRenewableShare >= 0.8 && battToEv >= batteryMin)
+        ? 'flow-green'
+        : this._dominantFlowClass('ev', solarToEv, battToEv, gridToEv, 'flow-green');
       const ev1Share = evDraw > 0 ? ev1Draw / evDraw : 0;
       const ev2Share = evDraw > 0 ? ev2Draw / evDraw : 0;
-      this._activatePath('line-wallbox-ev', 'flow-vehicle', evTotal * ev1Share, 1);
-      this._activatePath('line-wallbox-ev2', 'flow-vehicle', evTotal * ev2Share, 1);
+      this._activatePath('line-wallbox-ev', evCls, evTotal * ev1Share, 1);
+      this._activatePath('line-wallbox-ev2', evCls, evTotal * ev2Share, 1);
+
+      // Heat pump line is always amber/orange regardless of source mix
+      // (distinct from EV's renewable-share-based coloring, per design).
       this._activatePath('line-heat-pump', 'flow-amber', hpTotal, heatPumpMin);
       this._syncFlowTrailAnimations();
-      this._updateOverlays();
     }
 
     _render() {
@@ -5137,96 +3777,12 @@
       this._editingPath = '';
       this._positionDrag = null;
       this._positionEditorOpen = false;
-      this._positionPortal = null;
-      this._positionRoot = null;
       // Empty so _selectedPositionScene() falls back to the user's configured
       // background — opening the editor lands on the scene they actually see.
       this._positionSceneKey = '';
-      // Open with the inverter, labels, and every wire already on.
-      this._editorLayers = { nodes: true, labels: true, guides: false };
-      this._editorVisiblePaths = new Set(WIRING_PATH_IDS);
-      this._selectedPathId = '';
-      this._selectedPathPoint = null;
-      this._showAllPaths = true;
-    }
-
-    disconnectedCallback() {
-      this._setCardEditorPreviewHidden(false);
-    }
-
-    _posRoot() {
-      return this.shadowRoot;
-    }
-
-    // Hide HA's live card preview column while Edit Visually is open so the
-    // editor can use the full dialog width (HA already owns the modal layer).
-    _setCardEditorPreviewHidden(hidden) {
-      if (!hidden) {
-        (this._hiddenPreviewEls || []).forEach((el) => {
-          try {
-            if (el.dataset.befPrevDisplay !== undefined) {
-              el.style.display = el.dataset.befPrevDisplay;
-              delete el.dataset.befPrevDisplay;
-            } else {
-              el.style.display = '';
-            }
-          } catch (_) { /* ignore */ }
-        });
-        this._hiddenPreviewEls = [];
-        if (this.style) {
-          this.style.width = '';
-          this.style.maxWidth = '';
-          this.style.flex = '';
-        }
-        return;
-      }
-      this._hiddenPreviewEls = this._hiddenPreviewEls || [];
-      const hideEl = (el) => {
-        if (!el || this._hiddenPreviewEls.includes(el)) return;
-        el.dataset.befPrevDisplay = el.style.display || '';
-        el.style.display = 'none';
-        this._hiddenPreviewEls.push(el);
-      };
-      const looksLikePreview = (el) => {
-        if (!el || el === this || el.contains?.(this)) return false;
-        const tag = String(el.localName || '').toLowerCase();
-        const cls = String(el.className?.baseVal || el.className || '');
-        if (tag.includes('preview')) return true;
-        if (/\belement-preview\b|\bcard-preview\b|\bpreview\b/i.test(cls)) return true;
-        if (el.getAttribute?.('slot') === 'preview') return true;
-        return false;
-      };
-      let node = this;
-      for (let depth = 0; depth < 16 && node; depth++) {
-        const parent = node.parentElement;
-        const root = node.getRootNode?.();
-        const host = root && root !== document && root.host ? root.host : null;
-        if (parent) {
-          Array.from(parent.children).forEach((child) => {
-            if (looksLikePreview(child)) hideEl(child);
-          });
-          if (parent.shadowRoot) {
-            parent.shadowRoot.querySelectorAll('*').forEach((el) => {
-              if (looksLikePreview(el)) hideEl(el);
-            });
-          }
-        }
-        if (host && host !== node) {
-          if (host.shadowRoot) {
-            host.shadowRoot.querySelectorAll('*').forEach((el) => {
-              if (looksLikePreview(el)) hideEl(el);
-            });
-          }
-          node = host;
-        } else {
-          node = parent;
-        }
-      }
-      if (this.style) {
-        this.style.width = '100%';
-        this.style.maxWidth = '100%';
-        this.style.flex = '1 1 auto';
-      }
+      // Stufe-1 diagnostic: overlay all flow lines (static) on the preview so
+      // path geometry can be eyeballed per scene without live energy data.
+      this._showAllPaths = false;
     }
 
     setConfig(config) {
@@ -5238,7 +3794,7 @@
       ) {
         incoming.language = this._config.language;
       }
-      const nextConfig = deepMerge(defaultConfigFor(incoming), incoming);
+      const nextConfig = deepMerge(DEFAULT_CONFIG, incoming);
       const nextSignature = JSON.stringify(nextConfig);
       if (nextSignature === this._configSignature) return;
       this._config = nextConfig;
@@ -5284,48 +3840,14 @@
     }
 
     _emitConfig() {
-      let config;
-      try {
-        config = JSON.parse(JSON.stringify(this._config));
-      } catch (err) {
-        config = this._config;
-      }
-      if (!config.type) config.type = `custom:${CARD_TYPE}`;
       this.dispatchEvent(new CustomEvent('config-changed', {
-        detail: { config },
+        detail: { config: this._config },
         bubbles: true,
         composed: true
       }));
     }
 
-    // Do NOT call lovelace/config/save here. That races the open dashboard
-    // editor and triggers "Dashboard updated in another session".
-    // Push the layout into the card-editor draft; the user finishes with
-    // Update / Done / Save in Home Assistant's own UI.
-    _commitLayoutToEditor() {
-      this._flushEditorUpdate();
-      this._emitConfig();
-      return true;
-    }
-
-    // The editor saves every default into the YAML. On a style switch, values
-    // still at the old style's default move to the new style's default.
-    _carryStyleDefaults(next, previous) {
-      const before = defaultConfigFor(previous);
-      const after = defaultConfigFor(next);
-      if (before === after) return;
-      if (next.scene_frame_height === before.scene_frame_height) {
-        next.scene_frame_height = after.scene_frame_height;
-      }
-      const paths = { ...(next.paths || {}) };
-      Object.keys(after.paths).forEach((key) => {
-        if (!paths[key] || paths[key] === before.paths[key]) paths[key] = after.paths[key];
-      });
-      next.paths = paths;
-    }
-
     _applyEditorValue(path, value) {
-      if (path === 'scene_style') value = sceneStyleOf({ scene_style: value });
       if (path === 'language') {
         const normalized = normalizeLanguageCode(value);
         value = (normalized === 'auto' || SUPPORTED_LANGS.includes(normalized)) ? normalized : 'auto';
@@ -5339,8 +3861,7 @@
         cur = cur[k];
       }
       cur[keys[keys.length - 1]] = value;
-      if (path === 'scene_style') this._carryStyleDefaults(next, this._config);
-      this._config = deepMerge(defaultConfigFor(next), next);
+      this._config = deepMerge(DEFAULT_CONFIG, next);
       this._configSignature = JSON.stringify(this._config);
       return path;
     }
@@ -5348,7 +3869,7 @@
     _update(path, value) {
       this._applyEditorValue(path, value);
       this._emitConfig();
-      if (path === 'language' || path === 'scene_style') this._render();
+      if (path === 'language') this._render();
     }
 
     _queueEditorUpdate(path, value) {
@@ -5441,11 +3962,6 @@
         .replace(/'/g, '&#39;');
     }
 
-    _wireColorRow(label, key) {
-      const value = resolveWireColors(this._config)[key];
-      return `<label class="wire-color-row"><span>${this._escapeHtml(label)}</span><input type="color" data-path="wire_colors.${key}" data-commit="change" value="${value}"></label>`;
-    }
-
     _editorCommitEvent(el) {
       if (el.type === 'checkbox' || el.tagName === 'SELECT') return 'change';
       return el.dataset.commit || 'input';
@@ -5511,41 +4027,21 @@
     }
 
     _sceneFlowComponentMap() {
-      const layout = sceneLayoutFor(this._config);
       const defaults = this._config.entities.heat_pump_power
-        ? layout.componentMapWithHeatPump
-        : layout.componentMap;
+        ? SCENE_COMPONENTS_WITH_HEAT_PUMP
+        : STANDARD_SCENE_FLOW_COMPONENT_MAP;
       return deepMerge(defaults, this._config.scene_component_map || {});
     }
 
-    _positionEditorSceneList() {
-      const seen = new Set();
-      const scenes = [];
-      const push = (key) => {
-        const file = sceneFileName(key);
-        if (!file || seen.has(file)) return;
-        seen.add(file);
-        scenes.push({
-          key: file,
-          label: file.replace(/^scene_/, '').replace(/\.(png|jpe?g|webp)$/i, '').replace(/_/g, ' ')
-        });
-      };
-      Object.values(this._config.background_map || {}).forEach((value) => push(value));
-      push(this._config.background);
-      POSITION_EDITOR_SCENES.forEach((scene) => push(scene.key));
-      return scenes;
-    }
-
     _selectedPositionScene() {
-      const scenes = this._positionEditorSceneList();
-      const sceneKey = this._positionSceneKey || sceneFileName(this._config.background) || scenes[0]?.key;
-      return scenes.some((scene) => scene.key === sceneKey)
+      const sceneKey = this._positionSceneKey || sceneFileName(this._config.background) || POSITION_EDITOR_SCENES[0]?.key;
+      return POSITION_EDITOR_SCENES.some((scene) => scene.key === sceneKey)
         ? sceneKey
-        : (scenes[0]?.key || 'scene_day_clear_idle.png');
+        : (POSITION_EDITOR_SCENES[0]?.key || 'scene_day_clear_idle.png');
     }
 
     _positionSceneOptions(selectedScene) {
-      return this._positionEditorSceneList()
+      return POSITION_EDITOR_SCENES
         .map(({ key, label }) => {
           const selected = key === selectedScene ? ' selected' : '';
           return `<option value="${this._escapeHtml(key)}"${selected}>${this._escapeHtml(label)}</option>`;
@@ -5554,40 +4050,25 @@
     }
 
     _positionEditorGroups(sceneKey) {
-      const entities = this._config.entities || {};
       return POSITION_EDITOR_GROUPS.filter((group) => {
-        if (group.node === 'heat-pump' && !entities.heat_pump_power) return false;
-        // Always offer the car slot in the editor, even on idle scenes.
-        if (group.node === 'ev') {
-          return !!(entities.ev_power || entities.ev_presence || entities.ev_battery || this._config.ev_label);
-        }
-        if (group.node === 'ev2') {
-          return !!(entities.ev2_power || entities.ev2_presence || entities.ev2_battery || this._config.ev2_label);
-        }
+        if (group.node === 'heat-pump' && !this._config.entities.heat_pump_power) return false;
+        if (!group.scene) return true;
+        if (group.scene === 'charging') return sceneKey.includes('charging');
+        if (group.scene === 'dual_charging') return sceneKey.includes('dual_charging');
         return true;
       });
     }
 
-    _editorLayerOn(name) {
-      return !!(this._editorLayers && this._editorLayers[name]);
-    }
-
-    _editorPathVisible(pathId) {
-      return this._editorVisiblePaths instanceof Set && this._editorVisiblePaths.has(pathId);
-    }
-
-    _ensureEditorLayerState() {
-      if (!this._editorLayers) this._editorLayers = { nodes: true, labels: true, guides: false };
-      if (!(this._editorVisiblePaths instanceof Set)) this._editorVisiblePaths = new Set(WIRING_PATH_IDS);
-    }
-
     _positionValue(sceneKey, componentKey, attr) {
-      const scene = resolveSceneComponentProfile(this._sceneFlowComponentMap(), sceneKey);
+      const scene = this._sceneFlowComponentMap()[sceneKey] || {};
       return safeNum(scene[componentKey]?.[attr], 0);
     }
 
     _positionNodeOrigin(group, sceneKey) {
-      return resolveNodeOrigin(this._config, group.node, sceneKey);
+      // The heat pump moves per scene (dual-charging renders use a different
+      // camera), so the editor preview has to follow the same origin the card uses.
+      if (group.node === 'heat-pump') return heatPumpOrigin(sceneKey);
+      return POSITION_EDITOR_NODE_ORIGINS[group.node] || Object.freeze({ x: 0, y: 0 });
     }
 
     _positionScenePoint(sceneKey, group, componentKey, xAttr = 'x', yAttr = 'y') {
@@ -5600,18 +4081,17 @@
 
     _positionPreviewBackground(sceneKey) {
       const base = this._config.background_asset_base || '/local/community/tesla-style-energy-flow/backgrounds';
-      const builtIn = BUILT_IN_SCENE_FILES.has(sceneKey);
-      const file = builtIn ? styledSceneFile(this._config, sceneKey) : sceneKey;
+      const file = this._config.entities.heat_pump_power ? heatPumpSceneFile(sceneKey) : sceneKey;
       return joinAsset(base, file);
     }
 
     _positionPreviewHeatPumpIcon(sceneKey) {
-      if (!this._config.entities.heat_pump_power || !heatPumpIconVisible(this._config)) return '';
+      if (!this._config.entities.heat_pump_power) return '';
       const base = this._config.background_asset_base || '/local/community/tesla-style-energy-flow/backgrounds';
       const file = sceneKey.startsWith('scene_night_') || sceneKey.includes('_rain_')
         ? 'heat_pump_icon_rain.png'
         : 'heat_pump_icon_day.png';
-      const origin = resolveNodeOrigin(this._config, 'heat-pump', sceneKey);
+      const origin = heatPumpOrigin(sceneKey);
       return `<image class="position-preview-heat-pump-icon" href="${this._escapeHtml(joinAsset(base, file))}" x="${origin.x - 35}" y="${origin.y - 54}" width="70" height="54" preserveAspectRatio="xMidYMax meet"></image>`;
     }
 
@@ -5619,13 +4099,18 @@
       return this._positionPreviewGeometry(sceneKey, group).textCenter;
     }
 
-    // Preview uses the real saved coordinates so both guide ends match the
-    // live card (no forced vertical / centred rewrite).
+    // Mirrors the card: text of guide-aligned nodes is centred on a vertical
+    // guide, every other node (battery value row, heat pump) keeps its own
+    // coordinates and guide direction.
     _positionPreviewGeometry(sceneKey, group) {
       const guideStart = this._positionScenePoint(sceneKey, group, group.guide, 'x1', 'y1');
-      const guideEnd = this._positionScenePoint(sceneKey, group, group.guide, 'x2', 'y2');
-      const label = this._positionScenePoint(sceneKey, group, group.label);
-      const power = this._positionScenePoint(sceneKey, group, group.power);
+      const guideEndRaw = this._positionScenePoint(sceneKey, group, group.guide, 'x2', 'y2');
+      const labelRaw = this._positionScenePoint(sceneKey, group, group.label);
+      const powerRaw = this._positionScenePoint(sceneKey, group, group.power);
+      const aligned = POSITION_EDITOR_ALIGNED_NODES.has(group.node);
+      const guideEnd = aligned ? { x: guideStart.x, y: guideEndRaw.y } : guideEndRaw;
+      const label = aligned ? { ...labelRaw, x: guideStart.x } : labelRaw;
+      const power = aligned ? { ...powerRaw, x: guideStart.x } : powerRaw;
       return {
         guideStart,
         guideEnd,
@@ -5636,56 +4121,23 @@
     }
 
     _positionPreviewGroup(sceneKey, group) {
-      this._ensureEditorLayerState();
       const { guideStart, guideEnd, label, power, textCenter } = this._positionPreviewGeometry(sceneKey, group);
       const title = this._escapeHtml(this._positionGroupTitle(group).toUpperCase());
       const scene = this._escapeHtml(sceneKey);
-      const showLabels = this._editorLayerOn('labels');
-      const showGuides = this._editorLayerOn('guides');
-      const gripR = this._editorHandleSize(7);
-      const guideR = this._editorHandleSize(6.5);
-      const extras = this._positionCompactExtras(group, power);
-      const extraBlock = extras.map((extra) => `
-            <text
-              class="position-preview-extra${extra.key.endsWith('-pct') ? ' is-anchor-start' : ''}"
-              data-preview-component="${this._escapeHtml(extra.key)}"
-              x="${extra.x}"
-              y="${extra.y}">${this._escapeHtml(extra.sample)}</text>`).join('');
-      const labelBlock = showLabels ? `
-          <g class="position-preview-text" data-position-node="${this._escapeHtml(group.node)}">
-            <text
-              class="position-preview-label"
-              data-drag-kind="label"
-              data-position-scene-key="${scene}"
-              data-position-node="${this._escapeHtml(group.node)}"
-              data-position-label-component="${this._escapeHtml(group.label)}"
-              data-preview-component="${this._escapeHtml(group.label)}"
-              x="${label.x}"
-              y="${label.y}">${title}</text>
-            <text
-              class="position-preview-power${(group.arrow || group.pct) ? ' is-anchor-end' : ''}"
-              data-drag-kind="power"
-              data-position-scene-key="${scene}"
-              data-position-node="${this._escapeHtml(group.node)}"
-              data-position-power-component="${this._escapeHtml(group.power)}"
-              data-preview-component="${this._escapeHtml(group.power)}"
-              x="${power.x}"
-              y="${power.y}">0.0 kW</text>
-            ${extraBlock}
-            <circle
-              class="position-text-grip"
-              data-drag-kind="text"
-              data-position-scene-key="${scene}"
-              data-position-node="${this._escapeHtml(group.node)}"
-              data-position-label-component="${this._escapeHtml(group.label)}"
-              data-position-power-component="${this._escapeHtml(group.power)}"
-              data-preview-text-grip="${this._escapeHtml(group.label)}"
-              cx="${textCenter.x}"
-              cy="${textCenter.y}"
-              r="${gripR}"></circle>
-          </g>` : '';
-      const guideBlock = showGuides ? `
+      return `
+        <g class="position-preview-group" data-position-preview-group="${this._escapeHtml(group.node)}">
           <line class="position-preview-guide" data-preview-component="${this._escapeHtml(group.guide)}" x1="${guideStart.x}" y1="${guideStart.y}" x2="${guideEnd.x}" y2="${guideEnd.y}"></line>
+          <g
+            class="position-preview-text"
+            data-drag-kind="text"
+            data-position-scene-key="${scene}"
+            data-position-node="${this._escapeHtml(group.node)}"
+            data-position-label-component="${this._escapeHtml(group.label)}"
+            data-position-power-component="${this._escapeHtml(group.power)}">
+            <text class="position-preview-label" data-preview-component="${this._escapeHtml(group.label)}" x="${label.x}" y="${label.y}">${title}</text>
+            <text class="position-preview-power" data-preview-component="${this._escapeHtml(group.power)}" x="${power.x}" y="${power.y}">0.0 kW</text>
+            <circle class="position-text-grip" data-preview-text-grip="${this._escapeHtml(group.label)}" cx="${textCenter.x}" cy="${textCenter.y}" r="8"></circle>
+          </g>
           <circle
             class="position-guide-handle"
             data-drag-kind="guide"
@@ -5695,7 +4147,7 @@
             data-position-endpoint="1"
             cx="${guideStart.x}"
             cy="${guideStart.y}"
-            r="${guideR}"></circle>
+            r="7"></circle>
           <circle
             class="position-guide-handle"
             data-drag-kind="guide"
@@ -5705,118 +4157,22 @@
             data-position-endpoint="2"
             cx="${guideEnd.x}"
             cy="${guideEnd.y}"
-            r="${guideR}"></circle>` : '';
-      return `
-        <g class="position-preview-group" data-position-preview-group="${this._escapeHtml(group.node)}">
-          ${guideBlock}
-          ${labelBlock}
+            r="7"></circle>
         </g>
       `;
     }
 
-    _ensureEditorCamera() {
-      if (!this._editorCamera) {
-        this._editorCamera = { scale: 1.35, cx: 300, cy: 230 };
-      }
-      const cam = this._editorCamera;
-      cam.scale = clamp(safeNum(cam.scale, 1.35), 1, 5);
-      cam.cx = clamp(safeNum(cam.cx, 300), 0, 600);
-      cam.cy = clamp(safeNum(cam.cy, 230), 0, 460);
-      return cam;
-    }
-
-    _editorViewBoxRect() {
-      const cam = this._ensureEditorCamera();
-      const width = 600 / cam.scale;
-      const height = 460 / cam.scale;
-      return {
-        x: cam.cx - width / 2,
-        y: cam.cy - height / 2,
-        width,
-        height
-      };
-    }
-
-    _editorHandleSize(base) {
-      // Keep handles roughly constant on screen while the viewBox zooms.
-      const scale = this._ensureEditorCamera().scale;
-      return Math.max(2.2, Number((base / scale).toFixed(2)));
-    }
-
-    _syncEditorHandleSizes(svg) {
-      if (!svg) return;
-      const pathR = this._editorHandleSize(7);
-      const pathHit = this._editorHandleSize(12);
-      const nodeR = this._editorHandleSize(10);
-      const invR = this._editorHandleSize(11);
-      const guideR = this._editorHandleSize(6.5);
-      const gripR = this._editorHandleSize(7);
-      const fontPx = this._editorHandleSize(9);
-      svg.querySelectorAll('.position-path-handle').forEach((el) => el.setAttribute('r', String(pathR)));
-      svg.querySelectorAll('.position-path-handle-hit').forEach((el) => el.setAttribute('r', String(pathHit)));
-      svg.querySelectorAll('.position-node-handle:not(.position-inverter-handle)').forEach((el) => el.setAttribute('r', String(nodeR)));
-      svg.querySelectorAll('.position-inverter-handle').forEach((el) => el.setAttribute('r', String(invR)));
-      svg.querySelectorAll('.position-guide-handle').forEach((el) => el.setAttribute('r', String(guideR)));
-      svg.querySelectorAll('.position-text-grip').forEach((el) => el.setAttribute('r', String(gripR)));
-      svg.querySelectorAll('.position-path-point-index').forEach((el) => {
-        el.setAttribute('font-size', String(fontPx));
-      });
-    }
-
-    _applyEditorCamera() {
-      const svg = this._posRoot()?.querySelector?.('svg[data-position-preview-svg]');
-      if (!svg) return;
-      const vb = this._editorViewBoxRect();
-      svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.width} ${vb.height}`);
-      this._syncEditorHandleSizes(svg);
-      const label = this._posRoot().querySelector('[data-zoom-label]');
-      if (label) label.textContent = `${Math.round(this._ensureEditorCamera().scale * 100)}%`;
-    }
-
-    _zoomEditorAt(clientX, clientY, factor) {
-      const svg = this._posRoot()?.querySelector?.('svg[data-position-preview-svg]');
-      if (!svg) return;
-      const cam = this._ensureEditorCamera();
-      const before = this._positionPointerPoint({ clientX, clientY }, svg);
-      cam.scale = clamp(cam.scale * factor, 1, 5);
-      this._applyEditorCamera();
-      const after = this._positionPointerPoint({ clientX, clientY }, svg);
-      cam.cx = clamp(cam.cx + (before.x - after.x), 0, 600);
-      cam.cy = clamp(cam.cy + (before.y - after.y), 0, 460);
-      this._applyEditorCamera();
-    }
-
-    _resetEditorCamera() {
-      this._editorCamera = { scale: 1.35, cx: 300, cy: 230 };
-      this._applyEditorCamera();
-    }
-
     _positionPreviewSvg(sceneKey) {
-      this._ensureEditorLayerState();
       const background = this._escapeHtml(this._positionPreviewBackground(sceneKey));
-      const imageFit = backgroundPreserveAspectRatio(this._config.background_fit);
-      const vb = this._editorViewBoxRect();
-      const zoomPct = Math.round(this._ensureEditorCamera().scale * 100);
       return `
-        <div class="position-preview-shell">
-          <div class="position-zoom-bar">
-            <button type="button" data-zoom-out title="Zoom out">−</button>
-            <span class="position-zoom-label" data-zoom-label>${zoomPct}%</span>
-            <button type="button" data-zoom-in title="Zoom in">+</button>
-            <button type="button" data-zoom-reset title="Reset view">Reset</button>
-            <span class="position-zoom-hint">Scroll to zoom · drag empty space to pan</span>
-          </div>
-          <div class="position-preview-frame">
-            <svg class="position-preview-svg" data-position-preview-svg data-position-scene-key="${this._escapeHtml(sceneKey)}" viewBox="${vb.x} ${vb.y} ${vb.width} ${vb.height}" preserveAspectRatio="xMidYMid meet">
-              <image class="position-preview-image" href="${background}" x="0" y="0" width="600" height="460" preserveAspectRatio="${imageFit}"></image>
-              <rect class="position-preview-dim" x="0" y="0" width="600" height="460"></rect>
-              ${this._positionPreviewHeatPumpIcon(sceneKey)}
-              ${this._positionPreviewFlowPaths(sceneKey)}
-              ${this._positionEditorGroups(sceneKey).map((group) => this._positionPreviewGroup(sceneKey, group)).join('')}
-              ${this._positionPreviewInverterNode(sceneKey)}
-              ${this._positionPreviewPathHandles(sceneKey)}
-            </svg>
-          </div>
+        <div class="position-preview-frame">
+          <svg class="position-preview-svg" data-position-preview-svg data-position-scene-key="${this._escapeHtml(sceneKey)}" viewBox="0 0 600 460" preserveAspectRatio="xMidYMid meet">
+            <image class="position-preview-image" href="${background}" x="0" y="0" width="600" height="460" preserveAspectRatio="xMidYMid slice"></image>
+            <rect class="position-preview-dim" x="0" y="0" width="600" height="460"></rect>
+            ${this._positionPreviewHeatPumpIcon(sceneKey)}
+            ${this._showAllPaths ? this._positionPreviewFlowPaths(sceneKey) : ''}
+            ${this._positionEditorGroups(sceneKey).map((group) => this._positionPreviewGroup(sceneKey, group)).join('')}
+          </svg>
         </div>
       `;
     }
@@ -5826,126 +4182,18 @@
     // can be verified without live data. pointer-events:none keeps the label
     // drag grips usable, and the paths render before the groups so grips stay
     // on top. Path resolution mirrors the card's _initialPathProfile exactly.
-    _positionPathProfile(sceneKey) {
-      return resolveScenePathProfile(this._config, sceneKey);
-    }
-
-    _hasEv2Configured() {
-      const entities = (this._config && this._config.entities) || {};
-      return !!(entities.ev2_power || entities.ev2_presence || entities.ev2_battery || entities.ev2_charge_switch || this._config.ev2_label);
-    }
-
-    _positionWiringPathIds() {
-      return WIRING_PATH_IDS.filter((pathId) => {
-        if (pathId === 'line-wallbox-ev2' && !this._hasEv2Configured()) return false;
-        return true;
-      });
-    }
-
-    _wireHubLinked(pathId) {
-      const links = {
-        ...DEFAULT_WIRE_HUB_LINKS,
-        ...((this._config && this._config.wire_hub_links) || {})
-      };
-      return !!links[pathId];
-    }
-
-    _wirePointDisplayIndex(pathId, handleIndex) {
-      // Hub-linked: 0,1,2… (0 = inverter). Free wire: 1,2,3… (no point 0).
-      return this._wireHubLinked(pathId) ? handleIndex : handleIndex + 1;
-    }
-
-    _setWireHubLinked(sceneKey, pathId, linked) {
-      const nextLinks = {
-        ...DEFAULT_WIRE_HUB_LINKS,
-        ...((this._config && this._config.wire_hub_links) || {}),
-        [pathId]: !!linked
-      };
-      this._applyEditorValue('wire_hub_links', nextLinks);
-      const points = this._pathPointsForEdit(sceneKey, pathId);
-      const hub = resolveNodeOrigin(this._config, 'inverter', sceneKey);
-      if (linked) {
-        if (!points.length) {
-          points.push({ x: hub.x, y: hub.y }, { x: hub.x + 24, y: hub.y + 24 });
-        } else if (Math.hypot(points[0].x - hub.x, points[0].y - hub.y) > 8) {
-          points.unshift({ x: hub.x, y: hub.y });
-        } else {
-          points[0] = { x: hub.x, y: hub.y };
-        }
-        this._queueScenePathD(sceneKey, pathId, rebuildPolylineD(points));
-      } else if (points.length >= 3) {
-        // Drop point 0 (hub) so the free wire starts at what was point 1.
-        points.shift();
-        this._queueScenePathD(sceneKey, pathId, rebuildPolylineD(points));
-      }
-      this._emitConfig();
-      this._render();
-    }
-
-    _positionPreviewInverterNode(sceneKey) {
-      this._ensureEditorLayerState();
-      if (!this._editorLayerOn('nodes')) return '';
-      const origin = resolveNodeOrigin(this._config, 'inverter', sceneKey);
-      const scene = this._escapeHtml(sceneKey);
-      const r = this._editorHandleSize(11);
-      return `
-        <g class="position-preview-group" data-position-preview-group="inverter">
-          <circle
-            class="position-node-handle position-inverter-handle"
-            data-drag-kind="node"
-            data-position-scene-key="${scene}"
-            data-position-node="inverter"
-            cx="${origin.x}"
-            cy="${origin.y}"
-            r="${r}"></circle>
-          <text class="position-node-caption" x="${origin.x}" y="${origin.y - this._editorHandleSize(16)}">INVERTER</text>
-        </g>`;
-    }
-
     _positionPreviewFlowPaths(sceneKey) {
-      this._ensureEditorLayerState();
-      const profile = this._positionPathProfile(sceneKey);
-      return this._positionWiringPathIds().map((pathId) => {
-        if (!this._editorPathVisible(pathId)) return '';
-        const configKey = FLOW_PATH_KEYS[pathId];
+      const configProfile = profileFromConfigPaths(this._config.paths);
+      const defaults = this._config.entities.heat_pump_power
+        ? SCENE_FLOW_PATH_MAP
+        : STANDARD_SCENE_FLOW_PATH_MAP;
+      const sceneProfile = deepMerge(defaults, this._config.scene_path_map || {})[sceneKey];
+      const profile = sceneProfile ? { ...configProfile, ...sceneProfile } : configProfile;
+      return Object.entries(FLOW_PATH_KEYS).map(([pathId, configKey]) => {
         const d = profile[pathId] || DEFAULT_CONFIG.paths[configKey];
         if (!d) return '';
         const colourClass = PREVIEW_FLOW_COLOURS[pathId] || 'flow-home';
-        const active = this._selectedPathId === pathId ? ' is-selected-path' : '';
-        return `
-          <g class="position-preview-flow-group${active}" data-preview-path-id="${this._escapeHtml(pathId)}">
-            <path class="position-preview-flow ${colourClass}" data-preview-path="${this._escapeHtml(pathId)}" d="${this._escapeHtml(d)}"></path>
-          </g>`;
-      }).join('');
-    }
-
-    _positionPreviewPathHandles(sceneKey) {
-      this._ensureEditorLayerState();
-      const profile = this._positionPathProfile(sceneKey);
-      const scene = this._escapeHtml(sceneKey);
-      return this._positionWiringPathIds().map((pathId) => {
-        if (!this._editorPathVisible(pathId)) return '';
-        const configKey = FLOW_PATH_KEYS[pathId];
-        const d = profile[pathId] || DEFAULT_CONFIG.paths[configKey];
-        if (!d) return '';
-        const { handles } = parsePathHandles(d);
-        const pathR = this._editorHandleSize(7);
-        const pathHit = this._editorHandleSize(12);
-        const fontPx = this._editorHandleSize(9);
-        return handles.map((handle, index) => {
-          const selected = this._selectedPathId === pathId && this._selectedPathPoint === index;
-          return `
-          <g
-            class="position-path-handle-group${selected ? ' is-selected-point' : ''}"
-            data-drag-kind="path"
-            data-position-scene-key="${scene}"
-            data-position-path-id="${this._escapeHtml(pathId)}"
-            data-position-path-point="${index}">
-            <circle class="position-path-handle-hit" cx="${handle.x}" cy="${handle.y}" r="${pathHit}"></circle>
-            <circle class="position-path-handle" cx="${handle.x}" cy="${handle.y}" r="${pathR}"></circle>
-            <text class="position-path-point-index" x="${handle.x}" y="${handle.y + fontPx * 0.45}" font-size="${fontPx}">${this._wirePointDisplayIndex(pathId, index)}</text>
-          </g>`;
-        }).join('');
+        return `<path class="position-preview-flow ${colourClass}" d="${this._escapeHtml(d)}"></path>`;
       }).join('');
     }
 
@@ -5991,68 +4239,7 @@
       `;
     }
 
-    _positionLegend(sceneKey) {
-      this._ensureEditorLayerState();
-      const layers = this._editorLayers;
-      const pathRows = this._positionWiringPathIds().map((pathId) => {
-        const checked = this._editorPathVisible(pathId) ? ' checked' : '';
-        const hubLinked = this._wireHubLinked(pathId) ? ' checked' : '';
-        const selected = this._selectedPathId === pathId ? ' is-active' : '';
-        const colour = PREVIEW_FLOW_COLOURS[pathId] || 'flow-home';
-        const label = FLOW_PATH_LABELS[pathId] || pathId;
-        const profile = this._positionPathProfile(sceneKey);
-        const d = profile[pathId] || DEFAULT_CONFIG.paths[FLOW_PATH_KEYS[pathId]] || '';
-        const count = d ? parsePathHandles(d).handles.length : 0;
-        return `
-          <div class="position-legend-path${selected}" title="${count} points">
-            <label class="position-legend-path-show">
-              <input type="checkbox" data-path-layer="${this._escapeHtml(pathId)}"${checked}>
-              <span class="position-legend-swatch ${colour}"></span>
-              <span class="position-legend-label">${this._escapeHtml(label)}</span>
-            </label>
-            <label class="position-legend-hub" title="Lock first point to the inverter hub">
-              <input type="checkbox" data-path-hub="${this._escapeHtml(pathId)}"${hubLinked}>
-            </label>
-            <button type="button" class="position-legend-focus" data-focus-path="${this._escapeHtml(pathId)}" title="Show only this wire">Only</button>
-          </div>`;
-      }).join('');
-      const canEditPoints = !!this._selectedPathId && this._editorPathVisible(this._selectedPathId);
-      const pointLabel = (this._selectedPathPoint == null || !this._selectedPathId)
-        ? ''
-        : ` · pt ${this._wirePointDisplayIndex(this._selectedPathId, this._selectedPathPoint)}`;
-      return `
-        <div class="position-legend">
-          <div class="position-legend-section position-legend-layers">
-            <label class="position-legend-item" title="Inverter node"><input type="checkbox" data-layer-toggle="nodes"${layers.nodes ? ' checked' : ''}><span class="position-legend-swatch swatch-node"></span>Node</label>
-            <label class="position-legend-item" title="Name and kW labels"><input type="checkbox" data-layer-toggle="labels"${layers.labels ? ' checked' : ''}><span class="position-legend-swatch swatch-label"></span>Labels</label>
-            <label class="position-legend-item" title="Guide lines"><input type="checkbox" data-layer-toggle="guides"${layers.guides ? ' checked' : ''}><span class="position-legend-swatch swatch-guide"></span>Guides</label>
-          </div>
-          <div class="position-legend-section">
-            <div class="position-legend-wire-head">
-              <span class="position-legend-subtitle">Wires</span>
-              <span class="position-legend-hub-col" title="Tick to lock the first point on the inverter">Hub</span>
-              <span class="position-legend-actions">
-                <button type="button" data-paths-none>None</button>
-                <button type="button" data-paths-all>All</button>
-              </span>
-            </div>
-            ${pathRows}
-          </div>
-          <div class="position-legend-section position-point-tools">
-            <div class="position-legend-subtitle">Points${this._escapeHtml(pointLabel)}</div>
-            <div class="position-legend-actions">
-              <button type="button" data-add-path-point ${canEditPoints ? '' : 'disabled'}>Add</button>
-              <button type="button" data-remove-path-point ${canEditPoints && this._selectedPathPoint != null ? '' : 'disabled'}>Remove</button>
-            </div>
-          </div>
-          <div class="position-legend-section">
-            <button type="button" class="position-save-layout" data-save-layout>Apply layout</button>
-          </div>
-        </div>`;
-    }
-
     _positionEditorControls(options = {}) {
-      this._ensureEditorLayerState();
       const selectedScene = this._selectedPositionScene();
       const modalClass = options.modal ? ' position-groups-modal' : '';
       return `
@@ -6069,400 +4256,48 @@
             ${this._t('editor.position_copy_button', 'Apply')}
           </button>
         </div>
-        <div class="position-editor-layout">
-          ${this._positionLegend(selectedScene)}
-          ${this._positionPreviewSvg(selectedScene)}
+        <div class="position-testpaths-row">
+          <button type="button" class="position-testpaths-button${this._showAllPaths ? ' is-active' : ''}" data-toggle-all-paths aria-pressed="${this._showAllPaths ? 'true' : 'false'}">
+            ${this._showAllPaths
+              ? this._t('editor.position_hide_paths', 'Hide flow paths')
+              : this._t('editor.position_show_paths', 'Show all flow paths')}
+          </button>
+          <span class="position-testpaths-hint">${this._t('editor.position_paths_hint', 'Static overlay of every flow line for this scene — check each line reaches its nodes.')}</span>
         </div>
-        <details class="position-numeric-details" data-key="position-numeric">
-          <summary>Numeric X/Y fields (optional)</summary>
-          <div class="position-groups${modalClass}">
-            ${this._positionEditorGroups(selectedScene).map((group) => this._positionGroupRows(selectedScene, group)).join('')}
-          </div>
-        </details>
+        ${this._positionPreviewSvg(selectedScene)}
+        <div class="position-groups${modalClass}">
+          ${this._positionEditorGroups(selectedScene).map((group) => this._positionGroupRows(selectedScene, group)).join('')}
+        </div>
       `;
     }
 
     _positionEditorModal() {
-      // Edit Visually is a dedicated full-column view now (_renderPositionEditorOnly).
-      return '';
-    }
-
-    _renderPositionEditorOnly(openDetailKeys) {
-      this.shadowRoot.innerHTML = `
-        <style>
-          :host {
-            display: block;
-            width: 100% !important;
-            max-width: none !important;
-            min-height: min(78vh, 900px);
-            box-sizing: border-box;
-            ${wireColorVars(this._config)};
-          }
-          .position-editor-solo {
-            display: grid;
-            grid-template-rows: auto minmax(0, 1fr);
-            gap: 8px;
-            min-height: min(78vh, 900px);
-            height: 100%;
-            padding: 4px 2px 8px;
-            box-sizing: border-box;
-            background: #0b1120;
-            color: var(--primary-text-color, #e2e8f0);
-          }
-          .position-editor-header h3 { margin: 0; font-size: 18px; }
-          .position-editor-title-row {
-            display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-          }
-          .position-editor-kicker {
-            font-size: 11px; color: var(--secondary-text-color);
-            letter-spacing: 0.08em; text-transform: uppercase;
-          }
-          .position-close-button {
-            border: 1px solid rgba(255,255,255,0.16);
-            background: rgba(14,165,233,0.18);
-            color: inherit; border-radius: 8px; padding: 9px 12px;
-            cursor: pointer; font-size: 12px; font-weight: 700;
-          }
-          .position-editor-workspace {
-            display: grid;
-            grid-template-rows: auto auto minmax(0, 1fr) auto;
-            gap: 8px; min-height: 0; overflow: hidden;
-          }
-          .position-editor-layout {
-            display: grid;
-            grid-template-columns: minmax(200px, 280px) minmax(0, 1fr);
-            gap: 10px; min-height: 0; height: 100%;
-          }
-          @media (max-width: 900px) {
-            .position-editor-layout { grid-template-columns: 1fr; }
-          }
-          label { font-size: 12px; color: var(--secondary-text-color); display: block; margin-bottom: 4px; }
-          select, input, button {
-            font: inherit; color: inherit;
-          }
-          select, input {
-            width: 100%; padding: 8px; border-radius: 8px;
-            border: 1px solid rgba(255,255,255,0.14);
-            background: rgba(17,24,39,0.55); box-sizing: border-box;
-          }
-          .position-copy-row {
-            display: flex; align-items: center; gap: 8px; margin: 6px 0; flex-wrap: wrap;
-          }
-          .position-copy-row label { margin: 0; }
-          .position-copy-row select { flex: 1 1 160px; }
-          .position-copy-row button, .position-legend button, .position-zoom-bar button {
-            border: 1px solid rgba(148,163,184,0.4);
-            background: rgba(30,41,59,0.95); color: #e2e8f0;
-            border-radius: 6px; padding: 6px 10px; cursor: pointer; font-size: 12px;
-          }
-          .position-legend {
-            border: 1px solid rgba(148,163,184,0.28); border-radius: 10px;
-            background: rgba(15,23,42,0.72); padding: 10px;
-            display: grid; gap: 10px; max-height: min(70vh, 720px); overflow: auto;
-          }
-          .position-legend-title { font-weight: 700; font-size: 13px; }
-          .position-legend-subtitle { font-weight: 650; font-size: 12px; margin-bottom: 6px; }
-          .position-legend-hint { font-size: 11px; opacity: 0.72; line-height: 1.35; }
-          .position-legend-section { display: grid; gap: 2px; }
-          .position-legend-layers { display: flex; flex-wrap: wrap; gap: 4px 10px; }
-          .position-legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; }
-          .position-legend input[type="checkbox"] { width: 15px; height: 15px; padding: 0; margin: 0; }
-          .position-legend-wire-head {
-            display: grid; grid-template-columns: 1fr 36px auto; align-items: center; gap: 6px;
-          }
-          .position-legend-hub-col { font-size: 10px; text-transform: uppercase; opacity: 0.7; text-align: center; }
-          .position-legend-path {
-            display: grid; grid-template-columns: minmax(0, 1fr) 36px auto;
-            gap: 6px; align-items: center; padding: 2px 0; font-size: 12px;
-          }
-          .position-legend-path.is-active { background: rgba(56,189,248,0.14); border-radius: 6px; }
-          .position-legend-path-show { display: flex; align-items: center; gap: 6px; min-width: 0; }
-          .position-legend-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-          .position-legend-hub { display: flex; justify-content: center; }
-          .position-legend-swatch { width: 10px; height: 10px; border-radius: 999px; display: inline-block; }
-          .position-legend-swatch.swatch-node { background: #facc15; }
-          .position-legend-swatch.swatch-label { background: #22c55e; }
-          .position-legend-swatch.swatch-guide { background: #38bdf8; }
-          .position-legend-swatch.flow-solar { background: var(--wire-solar); }
-          .position-legend-swatch.flow-grid { background: var(--wire-grid); }
-          .position-legend-swatch.flow-green { background: var(--wire-battery); }
-          .position-legend-swatch.flow-home { background: var(--wire-home); }
-          .position-legend-swatch.flow-vehicle { background: var(--wire-vehicle); }
-          .position-legend-swatch.flow-amber { background: var(--wire-heat); }
-          .position-preview-shell {
-            display: grid; grid-template-rows: auto minmax(0, 1fr);
-            gap: 8px; min-height: 0; height: 100%;
-          }
-          .position-zoom-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-          .position-zoom-label { min-width: 48px; text-align: center; font-size: 12px; font-weight: 700; }
-          .position-zoom-hint { font-size: 11px; opacity: 0.65; }
-          .position-preview-frame {
-            border: 1px solid rgba(255,255,255,0.12); border-radius: 8px;
-            overflow: hidden; background: #020617; width: 100%; height: 100%;
-            min-height: min(60vh, 640px); display: flex;
-          }
-          .position-preview-svg {
-            display: block; width: 100%; height: 100%;
-            touch-action: none; user-select: none; cursor: grab;
-          }
-          .position-preview-svg.is-panning, .position-preview-svg.is-dragging { cursor: grabbing; }
-          .position-preview-dim { fill: #020817; opacity: 0.42; }
-          .position-preview-label, .position-preview-power, .position-preview-extra {
-            fill: #f8fafc; font-size: 14px; font-weight: 700;
-            text-anchor: middle;
-            paint-order: stroke; stroke: rgba(2,6,23,0.8); stroke-width: 3px;
-          }
-          .position-preview-power.is-anchor-end { text-anchor: end; }
-          .position-preview-extra.is-anchor-start { text-anchor: start; }
-          .position-preview-flow { fill: none; stroke-width: 2.5; opacity: 0.9; }
-          .position-preview-flow.flow-solar { stroke: var(--wire-solar); }
-          .position-preview-flow.flow-grid { stroke: var(--wire-grid); }
-          .position-preview-flow.flow-green { stroke: var(--wire-battery); }
-          .position-preview-flow.flow-home { stroke: var(--wire-home); }
-          .position-preview-flow.flow-vehicle { stroke: var(--wire-vehicle); }
-          .position-preview-flow.flow-amber { stroke: var(--wire-heat); }
-          .position-node-handle { fill: #facc15; stroke: #0f172a; stroke-width: 2; }
-          .position-path-handle { fill: #f87171; stroke: #0f172a; stroke-width: 2; }
-          .position-preview-guide {
-            stroke: #7dd3fc;
-            stroke-width: 2;
-            stroke-linecap: round;
-            pointer-events: none;
-          }
-          .position-guide-handle { fill: #38bdf8; stroke: #0f172a; stroke-width: 2; }
-          .position-text-grip { fill: #a3e635; stroke: #0f172a; stroke-width: 2; }
-          .position-numeric-details {
-            border: 1px solid rgba(148,163,184,0.25); border-radius: 8px;
-            padding: 4px 8px; overflow: auto; max-height: 22vh;
-          }
-          .position-numeric-details summary { cursor: pointer; font-size: 12px; opacity: 0.85; }
-          .position-save-layout {
-            border: 1px solid rgba(56,189,248,0.45);
-            background: rgba(56,189,248,0.18); color: inherit;
-            border-radius: 8px; padding: 10px 12px; cursor: pointer; font-weight: 700;
-          }
-        </style>
-        <div class="position-editor-solo" data-position-editor-modal>
-          <div class="position-editor-header">
-            <div class="position-editor-kicker">${this._t('editor.position_modal_kicker', 'Scene positions')}</div>
-            <div class="position-editor-title-row">
-              <h3>${this._t('editor.position_modal_title', 'Edit visually')}</h3>
-              <button type="button" class="position-close-button" data-close-position-editor>${this._t('editor.position_close_button', 'Close')}</button>
+      if (!this._positionEditorOpen) return '';
+      return `
+        <div class="position-editor-modal" data-position-editor-modal>
+          <div class="position-editor-panel">
+            <div class="position-editor-header">
+              <div>
+                <div class="position-editor-kicker">${this._t('editor.position_modal_kicker', 'Scene positions')}</div>
+                <div class="position-editor-title-row">
+                  <h3>${this._t('editor.position_modal_title', 'Edit visually')}</h3>
+                  <button type="button" class="position-close-button" data-close-position-editor aria-label="${this._t('editor.position_close_button', 'Close')}">${this._t('editor.position_close_button', 'Close')}</button>
+                </div>
+              </div>
             </div>
-          </div>
-          <div class="position-editor-workspace">
-            ${this._positionEditorControls({ modal: true })}
+            <div class="position-editor-workspace">
+              ${this._positionEditorControls({ modal: true })}
+            </div>
           </div>
         </div>
       `;
-      this.shadowRoot.querySelectorAll('details[data-key]').forEach((d) => {
-        if (openDetailKeys.has(d.dataset.key)) d.open = true;
-      });
-      this._bindPositionEditorDom();
-      // HA sometimes mounts the preview after us — retry hide.
-      requestAnimationFrame(() => this._setCardEditorPreviewHidden(true));
-      setTimeout(() => this._setCardEditorPreviewHidden(true), 80);
-      setTimeout(() => this._setCardEditorPreviewHidden(true), 250);
-      this._lastRenderedHass = this._hass;
-      this._pendingEditorRender = false;
-    }
-
-    _bindPositionEditorDom() {
-      this.shadowRoot.querySelectorAll('button[data-close-position-editor]').forEach((button) => {
-        button.addEventListener('click', () => {
-          this._flushEditorUpdate();
-          this._positionEditorOpen = false;
-          this._setCardEditorPreviewHidden(false);
-          this._render();
-        });
-      });
-
-      this.shadowRoot.querySelectorAll('button[data-copy-positions]').forEach((button) => {
-        button.addEventListener('click', () => {
-          const target = button.dataset.positionTarget;
-          const sourceSelect = button.parentElement?.querySelector('select[data-position-copy-source]');
-          const source = sourceSelect?.value;
-          if (!source || !target || source === target) return;
-          this._copyScenePositions(source, target);
-          this._render();
-        });
-      });
-
-      this.shadowRoot.querySelectorAll('input[data-layer-toggle]').forEach((input) => {
-        input.addEventListener('change', () => {
-          this._ensureEditorLayerState();
-          this._editorLayers[input.dataset.layerToggle] = !!input.checked;
-          this._render();
-        });
-      });
-
-      this.shadowRoot.querySelectorAll('input[data-path-layer]').forEach((input) => {
-        input.addEventListener('change', () => {
-          this._ensureEditorLayerState();
-          const pathId = input.dataset.pathLayer;
-          if (input.checked) this._editorVisiblePaths.add(pathId);
-          else this._editorVisiblePaths.delete(pathId);
-          if (input.checked) this._selectedPathId = pathId;
-          this._render();
-        });
-      });
-
-      this.shadowRoot.querySelectorAll('input[data-path-hub]').forEach((input) => {
-        input.addEventListener('change', () => {
-          const pathId = input.dataset.pathHub;
-          if (!pathId) return;
-          this._selectedPathId = pathId;
-          this._setWireHubLinked(this._selectedPositionScene(), pathId, !!input.checked);
-        });
-      });
-
-      this.shadowRoot.querySelectorAll('button[data-focus-path]').forEach((button) => {
-        button.addEventListener('click', () => {
-          this._ensureEditorLayerState();
-          const pathId = button.dataset.focusPath;
-          this._editorVisiblePaths = new Set([pathId]);
-          this._selectedPathId = pathId;
-          this._selectedPathPoint = null;
-          this._editorLayers = { nodes: true, labels: false, guides: false };
-          const points = this._pathPointsForEdit(this._selectedPositionScene(), pathId);
-          if (points.length) {
-            const xs = points.map((p) => p.x);
-            const ys = points.map((p) => p.y);
-            const minX = Math.min(...xs);
-            const maxX = Math.max(...xs);
-            const minY = Math.min(...ys);
-            const maxY = Math.max(...ys);
-            const pad = 48;
-            const span = Math.max(maxX - minX + pad * 2, maxY - minY + pad * 2, 80);
-            this._editorCamera = {
-              scale: clamp(Math.min(600 / span, 460 / span), 1.2, 4),
-              cx: (minX + maxX) / 2,
-              cy: (minY + maxY) / 2
-            };
-          }
-          this._render();
-        });
-      });
-
-      this.shadowRoot.querySelectorAll('button[data-paths-none]').forEach((button) => {
-        button.addEventListener('click', () => {
-          this._ensureEditorLayerState();
-          this._editorVisiblePaths = new Set();
-          this._selectedPathId = '';
-          this._selectedPathPoint = null;
-          this._render();
-        });
-      });
-
-      this.shadowRoot.querySelectorAll('button[data-paths-all]').forEach((button) => {
-        button.addEventListener('click', () => {
-          this._ensureEditorLayerState();
-          this._editorVisiblePaths = new Set(WIRING_PATH_IDS);
-          this._render();
-        });
-      });
-
-      this.shadowRoot.querySelectorAll('button[data-add-path-point]').forEach((button) => {
-        button.addEventListener('click', () => {
-          this._addPathPoint(this._selectedPositionScene());
-        });
-      });
-
-      this.shadowRoot.querySelectorAll('button[data-remove-path-point]').forEach((button) => {
-        button.addEventListener('click', () => {
-          this._removePathPoint(this._selectedPositionScene());
-        });
-      });
-
-      this.shadowRoot.querySelectorAll('button[data-save-layout]').forEach((button) => {
-        button.addEventListener('click', () => {
-          this._commitLayoutToEditor();
-          button.textContent = 'Applied — click Update, then Done';
-          setTimeout(() => {
-            if (button.isConnected) button.textContent = 'Apply layout to card';
-          }, 2500);
-        });
-      });
-
-      this.shadowRoot.querySelectorAll('select[data-position-scene]').forEach((positionSceneSelect) => {
-        positionSceneSelect.addEventListener('focus', () => {
-          this._editingPath = 'position-scene';
-        });
-        positionSceneSelect.addEventListener('change', () => {
-          this._flushEditorUpdate();
-          this._positionSceneKey = positionSceneSelect.value;
-          this._editingPath = '';
-          this._render();
-        });
-        positionSceneSelect.addEventListener('blur', () => {
-          this._editingPath = '';
-        });
-      });
-
-      this.shadowRoot.querySelectorAll('svg[data-position-preview-svg]').forEach((positionPreviewSvg) => {
-        positionPreviewSvg.addEventListener('pointerdown', (event) => this._beginPositionDrag(event));
-        positionPreviewSvg.addEventListener('pointermove', (event) => this._movePositionDrag(event));
-        positionPreviewSvg.addEventListener('pointerup', (event) => this._endPositionDrag(event));
-        positionPreviewSvg.addEventListener('pointercancel', (event) => this._endPositionDrag(event));
-        positionPreviewSvg.addEventListener('wheel', (event) => {
-          event.preventDefault();
-          const factor = event.deltaY < 0 ? 1.12 : 1 / 1.12;
-          this._zoomEditorAt(event.clientX, event.clientY, factor);
-        }, { passive: false });
-      });
-
-      this.shadowRoot.querySelectorAll('button[data-zoom-in]').forEach((button) => {
-        button.addEventListener('click', () => {
-          const svg = this.shadowRoot.querySelector('svg[data-position-preview-svg]');
-          const rect = svg?.getBoundingClientRect();
-          if (!rect) return;
-          this._zoomEditorAt(rect.left + rect.width / 2, rect.top + rect.height / 2, 1.2);
-        });
-      });
-      this.shadowRoot.querySelectorAll('button[data-zoom-out]').forEach((button) => {
-        button.addEventListener('click', () => {
-          const svg = this.shadowRoot.querySelector('svg[data-position-preview-svg]');
-          const rect = svg?.getBoundingClientRect();
-          if (!rect) return;
-          this._zoomEditorAt(rect.left + rect.width / 2, rect.top + rect.height / 2, 1 / 1.2);
-        });
-      });
-      this.shadowRoot.querySelectorAll('button[data-zoom-reset]').forEach((button) => {
-        button.addEventListener('click', () => this._resetEditorCamera());
-      });
-
-      this.shadowRoot.querySelectorAll('input[data-position-path]').forEach((el) => {
-        const path = el.dataset.positionPath;
-        el.addEventListener('focus', () => {
-          this._editingPath = `position:${path}`;
-        });
-        el.addEventListener('input', () => {
-          const change = {
-            componentKey: el.dataset.positionComponent,
-            attr: el.dataset.positionAttr,
-            value: safeNum(el.value, 0)
-          };
-          const changes = this._positionLinkedChanges(
-            el.dataset.positionSceneKey,
-            change.componentKey,
-            change.attr,
-            change.value
-          );
-          this._queueScenePositionChanges(el.dataset.positionSceneKey, changes);
-          this._updatePositionPreviewDom(el.dataset.positionSceneKey, changes);
-        });
-        el.addEventListener('blur', () => {
-          this._editingPath = '';
-          this._flushEditorUpdate();
-        });
-      });
     }
 
     _positionGroupTitle(group) {
       const key = POSITION_EDITOR_GROUP_I18N_KEYS[group.node];
       const base = key ? this._t(key, group.title) : group.title;
-      if (group.node === 'ev') return String(this._config.ev_label || base || 'Car');
-      if (group.node === 'ev2') return String(this._config.ev2_label || `${base} 2`);
+      if (group.node === 'ev') return `${base} 1`;
+      if (group.node === 'ev2') return `${base} 2`;
       return base;
     }
 
@@ -6470,32 +4305,8 @@
       return POSITION_EDITOR_GROUPS.find((group) => (
         group.label === componentKey ||
         group.power === componentKey ||
-        group.guide === componentKey ||
-        group.arrow === componentKey ||
-        group.pct === componentKey
+        group.guide === componentKey
       ));
-    }
-
-    _positionCompactExtras(group, powerPoint) {
-      if (!group.arrow && !group.pct) return [];
-      const extras = [];
-      if (group.arrow) {
-        extras.push({
-          key: group.arrow,
-          x: powerPoint.x + COMPACT_VALUE_ROW.arrowOffsetX,
-          y: powerPoint.y,
-          sample: '↓'
-        });
-      }
-      if (group.pct) {
-        extras.push({
-          key: group.pct,
-          x: powerPoint.x + COMPACT_VALUE_ROW.percentOffsetX,
-          y: powerPoint.y,
-          sample: '87%'
-        });
-      }
-      return extras;
     }
 
     // Horizontal moves shift text and guide together and keep their offsets,
@@ -6510,131 +4321,20 @@
     }
 
     _positionTextDragValues(sceneKey, group) {
-      const powerX = this._positionValue(sceneKey, group.power, 'x');
-      const powerY = this._positionValue(sceneKey, group.power, 'y');
-      const values = [
+      return [
         ...this._positionHorizontalMembers(group).map((member) => ({
           ...member,
           value: this._positionValue(sceneKey, member.componentKey, member.attr)
         })),
         { componentKey: group.label, attr: 'y', value: this._positionValue(sceneKey, group.label, 'y') },
-        { componentKey: group.power, attr: 'y', value: powerY }
-      ];
-      // Keep % / arrow locked to the kW row while the whole block moves.
-      if (group.arrow) {
-        values.push(
-          { componentKey: group.arrow, attr: 'x', value: powerX + COMPACT_VALUE_ROW.arrowOffsetX },
-          { componentKey: group.arrow, attr: 'y', value: powerY }
-        );
-      }
-      if (group.pct) {
-        values.push(
-          { componentKey: group.pct, attr: 'x', value: powerX + COMPACT_VALUE_ROW.percentOffsetX },
-          { componentKey: group.pct, attr: 'y', value: powerY }
-        );
-      }
-      return values;
-    }
-
-    _positionSingleTextDragValues(sceneKey, componentKey) {
-      const group = this._positionGroupForComponent(componentKey);
-      if (group && componentKey === group.power && (group.arrow || group.pct)) {
-        const powerX = this._positionValue(sceneKey, group.power, 'x');
-        const powerY = this._positionValue(sceneKey, group.power, 'y');
-        const values = [
-          { componentKey: group.power, attr: 'x', value: powerX },
-          { componentKey: group.power, attr: 'y', value: powerY }
-        ];
-        if (group.arrow) {
-          values.push(
-            { componentKey: group.arrow, attr: 'x', value: powerX + COMPACT_VALUE_ROW.arrowOffsetX },
-            { componentKey: group.arrow, attr: 'y', value: powerY }
-          );
-        }
-        if (group.pct) {
-          values.push(
-            { componentKey: group.pct, attr: 'x', value: powerX + COMPACT_VALUE_ROW.percentOffsetX },
-            { componentKey: group.pct, attr: 'y', value: powerY }
-          );
-        }
-        return values;
-      }
-      return [
-        { componentKey, attr: 'x', value: this._positionValue(sceneKey, componentKey, 'x') },
-        { componentKey, attr: 'y', value: this._positionValue(sceneKey, componentKey, 'y') }
+        { componentKey: group.power, attr: 'y', value: this._positionValue(sceneKey, group.power, 'y') }
       ];
     }
 
     _positionGuideDragValues(sceneKey, componentKey, endpoint) {
       return [
-        { componentKey, attr: `x${endpoint}`, value: this._positionValue(sceneKey, componentKey, `x${endpoint}`) },
         { componentKey, attr: `y${endpoint}`, value: this._positionValue(sceneKey, componentKey, `y${endpoint}`) }
       ];
-    }
-
-    _pathAttachmentForIndexes(sceneKey, pathId, indexes) {
-      const profile = this._positionPathProfile(sceneKey);
-      const configKey = FLOW_PATH_KEYS[pathId];
-      const d = profile[pathId] || DEFAULT_CONFIG.paths[configKey] || '';
-      if (!d) return null;
-      const parsed = parsePathHandles(d);
-      const valid = indexes.filter((index) => parsed.handles[index]);
-      if (!valid.length) return null;
-      return {
-        pathId,
-        tokens: parsed.tokens.map((token) => ({ ...token })),
-        handles: parsed.handles,
-        indexes: valid,
-        starts: valid.map((index) => ({
-          x: parsed.handles[index].x,
-          y: parsed.handles[index].y
-        }))
-      };
-    }
-
-    // Inverter owns point 0 only on hub-linked wires.
-    _pathHubEndAttachments(sceneKey) {
-      return WIRING_PATH_IDS
-        .filter((pathId) => this._wireHubLinked(pathId))
-        .map((pathId) => this._pathAttachmentForIndexes(sceneKey, pathId, [0]))
-        .filter(Boolean);
-    }
-
-    // Device nodes own the last point on their wire.
-    _pathDeviceEndAttachments(sceneKey, nodeKey) {
-      const attached = [];
-      Object.entries(WIRING_PATH_DEVICE).forEach(([pathId, deviceKey]) => {
-        if (deviceKey !== nodeKey) return;
-        const profile = this._positionPathProfile(sceneKey);
-        const configKey = FLOW_PATH_KEYS[pathId];
-        const d = profile[pathId] || DEFAULT_CONFIG.paths[configKey] || '';
-        const count = d ? parsePathHandles(d).handles.length : 0;
-        if (count < 1) return;
-        const item = this._pathAttachmentForIndexes(sceneKey, pathId, [count - 1]);
-        if (item) attached.push(item);
-      });
-      return attached;
-    }
-
-    _pathPointsNearOrigin(sceneKey, origin, radius = 40) {
-      const profile = this._positionPathProfile(sceneKey);
-      const attached = [];
-      WIRING_PATH_IDS.forEach((pathId) => {
-        const configKey = FLOW_PATH_KEYS[pathId];
-        const d = profile[pathId] || DEFAULT_CONFIG.paths[configKey] || '';
-        if (!d) return;
-        const parsed = parsePathHandles(d);
-        const indexes = [];
-        parsed.handles.forEach((handle, index) => {
-          if (Math.hypot(handle.x - origin.x, handle.y - origin.y) <= radius) {
-            indexes.push(index);
-          }
-        });
-        if (!indexes.length) return;
-        const item = this._pathAttachmentForIndexes(sceneKey, pathId, indexes);
-        if (item) attached.push(item);
-      });
-      return attached;
     }
 
     _positionLinkedChanges(sceneKey, componentKey, attr, value) {
@@ -6651,26 +4351,13 @@
 
     _applyScenePositionChanges(sceneKey, changes, emit = true) {
       const nextMap = { ...(this._config.scene_component_map || {}) };
-      const patchComponent = (target, componentKey, attr, value) => {
-        const component = { ...(target[componentKey] || {}) };
-        component[attr] = Number(safeNum(value, 0).toFixed(2));
-        target[componentKey] = component;
-      };
-      const shared = { ...(nextMap['*'] || {}) };
       const scene = { ...(nextMap[sceneKey] || {}) };
       changes.forEach(({ componentKey, attr, value }) => {
-        patchComponent(scene, componentKey, attr, value);
-        patchComponent(shared, componentKey, attr, value);
-        // Stamp onto every known scene so charging/night don't keep stale offsets.
-        Object.keys(nextMap).forEach((key) => {
-          if (key === '*' || key === 'default' || key === sceneKey) return;
-          const other = { ...(nextMap[key] || {}) };
-          patchComponent(other, componentKey, attr, value);
-          nextMap[key] = other;
-        });
+        const component = { ...(scene[componentKey] || {}) };
+        component[attr] = Number(safeNum(value, 0).toFixed(2));
+        scene[componentKey] = component;
       });
       nextMap[sceneKey] = scene;
-      nextMap['*'] = shared;
       this._applyEditorValue('scene_component_map', nextMap);
       if (emit) this._emitConfig();
     }
@@ -6723,14 +4410,9 @@
     }
 
     _updatePositionPreviewGroupDom(svg, sceneKey, group) {
-      const origin = this._positionNodeOrigin(group, sceneKey);
       const { guideStart, guideEnd, label, power, textCenter } = this._positionPreviewGeometry(sceneKey, group);
-      this._setPreviewAttrs(svg, `[data-position-preview-group="${group.node}"] .position-node-handle`, { cx: origin.x, cy: origin.y });
       this._setPreviewAttrs(svg, `[data-preview-component="${group.label}"]`, label);
       this._setPreviewAttrs(svg, `[data-preview-component="${group.power}"]`, power);
-      this._positionCompactExtras(group, power).forEach((extra) => {
-        this._setPreviewAttrs(svg, `[data-preview-component="${extra.key}"]`, { x: extra.x, y: extra.y });
-      });
       this._setPreviewAttrs(svg, `[data-preview-component="${group.guide}"]`, {
         x1: guideStart.x,
         y1: guideStart.y,
@@ -6743,17 +4425,16 @@
     }
 
     _updatePositionPreviewInputs(sceneKey, changes) {
-      const root = this._posRoot();
       changes.forEach(({ componentKey, attr, value }) => {
-        const input = root.querySelector(
+        const input = this.shadowRoot.querySelector(
           `input[data-position-scene-key="${sceneKey}"][data-position-component="${componentKey}"][data-position-attr="${attr}"]`
         );
-        if (input && input !== root.activeElement) input.value = Number(safeNum(value, 0).toFixed(2));
+        if (input && input !== this.shadowRoot.activeElement) input.value = Number(safeNum(value, 0).toFixed(2));
       });
     }
 
     _updatePositionPreviewDom(sceneKey, changes) {
-      const svg = this._posRoot().querySelector('svg[data-position-preview-svg]');
+      const svg = this.shadowRoot.querySelector('svg[data-position-preview-svg]');
       if (!svg) return;
       const groups = new Set();
       changes.forEach(({ componentKey }) => {
@@ -6765,41 +4446,24 @@
     }
 
     _positionPointerPoint(event, svg) {
+      if (svg.createSVGPoint && svg.getScreenCTM()) {
+        const point = svg.createSVGPoint();
+        point.x = event.clientX;
+        point.y = event.clientY;
+        return point.matrixTransform(svg.getScreenCTM().inverse());
+      }
       const rect = svg.getBoundingClientRect();
-      const vb = svg.viewBox && svg.viewBox.baseVal
-        ? svg.viewBox.baseVal
-        : { x: 0, y: 0, width: 600, height: 460 };
-      const scale = Math.min(rect.width / vb.width, rect.height / vb.height) || 1;
-      const ox = rect.left + (rect.width - vb.width * scale) / 2;
-      const oy = rect.top + (rect.height - vb.height * scale) / 2;
       return {
-        x: vb.x + ((event.clientX - ox) / scale),
-        y: vb.y + ((event.clientY - oy) / scale)
+        x: ((event.clientX - rect.left) / rect.width) * 600,
+        y: ((event.clientY - rect.top) / rect.height) * 460
       };
     }
 
     _beginPositionDrag(event) {
-      const svg = event.target.closest?.('svg[data-position-preview-svg]');
-      if (!svg) return;
       const handle = event.target.closest?.('[data-drag-kind]');
-      // Empty-space drag pans the camera (handles still take priority).
-      if (!handle) {
-        if (event.button != null && event.button !== 0) return;
-        event.preventDefault();
-        svg.setPointerCapture?.(event.pointerId);
-        const cam = this._ensureEditorCamera();
-        this._positionDrag = {
-          kind: 'pan',
-          handle: svg,
-          sceneKey: this._selectedPositionScene(),
-          startClient: { x: event.clientX, y: event.clientY },
-          cameraStart: { scale: cam.scale, cx: cam.cx, cy: cam.cy },
-          values: [{ componentKey: '__pan__', attr: 'x', value: 0 }]
-        };
-        this._editingPath = 'position-drag:pan';
-        svg.classList.add('is-dragging', 'is-panning');
-        return;
-      }
+      if (!handle) return;
+      const svg = handle.closest?.('svg[data-position-preview-svg]');
+      if (!svg) return;
       event.preventDefault();
       handle.setPointerCapture?.(event.pointerId);
       const sceneKey = handle.dataset.positionSceneKey || this._selectedPositionScene();
@@ -6816,47 +4480,10 @@
       if (kind === 'text') {
         const group = this._positionGroupForComponent(handle.dataset.positionLabelComponent);
         if (group) drag.values = this._positionTextDragValues(sceneKey, group);
-      } else if (kind === 'label') {
-        const componentKey = handle.dataset.positionLabelComponent;
-        if (componentKey) drag.values = this._positionSingleTextDragValues(sceneKey, componentKey);
-      } else if (kind === 'power') {
-        const componentKey = handle.dataset.positionPowerComponent;
-        if (componentKey) drag.values = this._positionSingleTextDragValues(sceneKey, componentKey);
       } else if (kind === 'guide') {
         const componentKey = handle.dataset.positionComponent;
         const endpoint = handle.dataset.positionEndpoint === '2' ? '2' : '1';
         drag.values = this._positionGuideDragValues(sceneKey, componentKey, endpoint);
-      } else if (kind === 'node') {
-        const nodeKey = handle.dataset.positionNode;
-        if (!nodeKey || !NODE_GROUP_IDS[nodeKey]) return;
-        const origin = resolveNodeOrigin(this._config, nodeKey, sceneKey);
-        drag.nodeKey = nodeKey;
-        drag.origin = { ...origin };
-        if (nodeKey === 'inverter') {
-          drag.attachedPaths = this._pathHubEndAttachments(sceneKey);
-        } else if (WIRING_PATH_DEVICE && Object.values(WIRING_PATH_DEVICE).includes(nodeKey)) {
-          drag.attachedPaths = this._pathDeviceEndAttachments(sceneKey, nodeKey);
-        } else {
-          drag.attachedPaths = this._pathPointsNearOrigin(sceneKey, origin, 40);
-        }
-        drag.values = [{ componentKey: '__node__', attr: 'x', value: origin.x }];
-      } else if (kind === 'path') {
-        const pathId = handle.dataset.positionPathId;
-        const pointIndex = Number(handle.dataset.positionPathPoint);
-        const profile = this._positionPathProfile(sceneKey);
-        const configKey = FLOW_PATH_KEYS[pathId];
-        const d = profile[pathId] || DEFAULT_CONFIG.paths[configKey] || '';
-        const parsed = parsePathHandles(d);
-        const point = parsed.handles[pointIndex];
-        if (!point) return;
-        this._selectedPathId = pathId;
-        this._selectedPathPoint = pointIndex;
-        drag.pathId = pathId;
-        drag.pointIndex = pointIndex;
-        drag.pathTokens = parsed.tokens;
-        drag.pathHandles = parsed.handles;
-        drag.origin = { x: point.x, y: point.y };
-        drag.values = [{ componentKey: '__path__', attr: 'x', value: point.x }];
       }
 
       if (!drag.values.length) return;
@@ -6865,197 +4492,15 @@
       svg.classList.add('is-dragging');
     }
 
-    _pathPointsForEdit(sceneKey, pathId) {
-      const profile = this._positionPathProfile(sceneKey);
-      const configKey = FLOW_PATH_KEYS[pathId];
-      const d = profile[pathId] || DEFAULT_CONFIG.paths[configKey] || '';
-      return parsePathHandles(d).handles.map((handle) => ({ x: handle.x, y: handle.y }));
-    }
-
-    _addPathPoint(sceneKey) {
-      const pathId = this._selectedPathId;
-      if (!pathId) return;
-      const points = this._pathPointsForEdit(sceneKey, pathId);
-      if (points.length < 1) return;
-      const index = (this._selectedPathPoint == null) ? points.length - 1 : this._selectedPathPoint;
-      const a = points[index];
-      const b = points[index + 1] || { x: a.x + 24, y: a.y + 24 };
-      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-      points.splice(index + 1, 0, mid);
-      this._queueScenePathD(sceneKey, pathId, rebuildPolylineD(points));
-      this._selectedPathPoint = index + 1;
-      this._editorVisiblePaths.add(pathId);
-      this._render();
-    }
-
-    _removePathPoint(sceneKey) {
-      const pathId = this._selectedPathId;
-      if (!pathId || this._selectedPathPoint == null) return;
-      const points = this._pathPointsForEdit(sceneKey, pathId);
-      if (points.length <= 2) return;
-      const index = this._selectedPathPoint;
-      // Keep point 0 while hub-linked — untick “hub” to detach from the inverter.
-      if (this._wireHubLinked(pathId) && index === 0) return;
-      points.splice(index, 1);
-      this._queueScenePathD(sceneKey, pathId, rebuildPolylineD(points));
-      this._selectedPathPoint = Math.max(0, Math.min(index, points.length - 1));
-      this._render();
-    }
-
-    _queueSceneNodeOrigin(sceneKey, nodeKey, x, y) {
-      const nextMap = { ...(this._config.scene_node_map || {}) };
-      const point = {
-        x: Number(safeNum(x, 0).toFixed(2)),
-        y: Number(safeNum(y, 0).toFixed(2))
-      };
-      const scene = { ...(nextMap[sceneKey] || {}) };
-      scene[nodeKey] = point;
-      nextMap[sceneKey] = scene;
-      // Shared layout so day/night/weather scenes all pick up the same moves.
-      nextMap['*'] = { ...(nextMap['*'] || {}), [nodeKey]: point };
-      Object.keys(nextMap).forEach((key) => {
-        if (key === '*' || key === 'default' || key === sceneKey) return;
-        nextMap[key] = { ...(nextMap[key] || {}), [nodeKey]: point };
-      });
-      this._applyEditorValue('scene_node_map', nextMap);
-      if (this._pendingEditorUpdate) clearTimeout(this._pendingEditorUpdate);
-      this._pendingEditorUpdate = setTimeout(() => {
-        this._pendingEditorUpdate = null;
-        this._emitConfig();
-      }, EDITOR_UPDATE_DEBOUNCE_MS);
-    }
-
-    _queueScenePathUpdates(sceneKey, pathUpdates) {
-      const nextMap = { ...(this._config.scene_path_map || {}) };
-      const scene = { ...(nextMap[sceneKey] || {}), ...pathUpdates };
-      nextMap[sceneKey] = scene;
-      nextMap['*'] = { ...(nextMap['*'] || {}), ...pathUpdates };
-      this._applyEditorValue('scene_path_map', nextMap);
-      // Keep legacy global paths in sync so the live card cannot fall back to
-      // the old colour-sketch geometry after save.
-      const syncedPaths = {
-        ...(this._config.paths || {}),
-        ...pathsConfigFromSceneMap(nextMap)
-      };
-      Object.entries(pathUpdates).forEach(([pathId, d]) => {
-        const configKey = FLOW_PATH_KEYS[pathId];
-        if (configKey) syncedPaths[configKey] = d;
-      });
-      this._applyEditorValue('paths', syncedPaths);
-      if (this._pendingEditorUpdate) clearTimeout(this._pendingEditorUpdate);
-      this._pendingEditorUpdate = setTimeout(() => {
-        this._pendingEditorUpdate = null;
-        this._emitConfig();
-      }, EDITOR_UPDATE_DEBOUNCE_MS);
-    }
-
-    _queueScenePathD(sceneKey, pathId, d) {
-      this._queueScenePathUpdates(sceneKey, { [pathId]: d });
-    }
-
-    _syncPathHandleDom(svg, pathId, handles) {
-      svg.querySelectorAll(`[data-position-path-id="${pathId}"]`).forEach((group) => {
-        const index = Number(group.dataset.positionPathPoint);
-        const handle = handles[index];
-        if (!handle) return;
-        group.querySelectorAll('circle').forEach((circle) => {
-          circle.setAttribute('cx', String(Number(handle.x.toFixed(2))));
-          circle.setAttribute('cy', String(Number(handle.y.toFixed(2))));
-        });
-      });
-    }
-
     _movePositionDrag(event) {
       if (!this._positionDrag) return;
-      const svg = this._posRoot().querySelector('svg[data-position-preview-svg]');
+      const svg = this.shadowRoot.querySelector('svg[data-position-preview-svg]');
       if (!svg) return;
       event.preventDefault();
-      const kind = this._positionDrag.kind;
-
-      if (kind === 'pan') {
-        const cam = this._ensureEditorCamera();
-        const rect = svg.getBoundingClientRect();
-        const vb = this._editorViewBoxRect();
-        const scaleX = vb.width / Math.max(1, rect.width);
-        const scaleY = vb.height / Math.max(1, rect.height);
-        const dx = (event.clientX - this._positionDrag.startClient.x) * scaleX;
-        const dy = (event.clientY - this._positionDrag.startClient.y) * scaleY;
-        cam.cx = clamp(this._positionDrag.cameraStart.cx - dx, 0, 600);
-        cam.cy = clamp(this._positionDrag.cameraStart.cy - dy, 0, 460);
-        this._applyEditorCamera();
-        return;
-      }
-
       const point = this._positionPointerPoint(event, svg);
       const dx = point.x - this._positionDrag.start.x;
       const dy = point.y - this._positionDrag.start.y;
       const sceneKey = this._positionDrag.sceneKey;
-
-      if (kind === 'node') {
-        const clamped = clampViewBox(
-          this._positionDrag.origin.x + dx,
-          this._positionDrag.origin.y + dy
-        );
-        const nextX = clamped.x;
-        const nextY = clamped.y;
-        this._queueSceneNodeOrigin(sceneKey, this._positionDrag.nodeKey, nextX, nextY);
-        const group = POSITION_EDITOR_GROUPS.find((item) => item.node === this._positionDrag.nodeKey);
-        if (group) this._updatePositionPreviewGroupDom(svg, sceneKey, group);
-        if (this._positionDrag.nodeKey === 'inverter') {
-          this._setPreviewAttrs(svg, '[data-position-preview-group="inverter"] .position-node-handle', { cx: nextX, cy: nextY });
-          this._setPreviewAttrs(svg, '[data-position-preview-group="inverter"] .position-node-caption', { x: nextX, y: nextY - 16 });
-        }
-        const hpIcon = svg.querySelector('.position-preview-heat-pump-icon');
-        if (hpIcon && this._positionDrag.nodeKey === 'heat-pump') {
-          hpIcon.setAttribute('x', String(Number((nextX - 35).toFixed(2))));
-          hpIcon.setAttribute('y', String(Number((nextY - 54).toFixed(2))));
-        }
-        // Keep nearby flow endpoints glued to the node while it moves.
-        if (this._positionDrag.attachedPaths?.length) {
-          const pathUpdates = {};
-          this._positionDrag.attachedPaths.forEach((attached) => {
-            attached.indexes.forEach((index, i) => {
-              const handlePoint = attached.handles[index];
-              const start = attached.starts[i];
-              handlePoint.x = start.x + dx;
-              handlePoint.y = start.y + dy;
-              attached.tokens[handlePoint.xIndex].value = handlePoint.x;
-              attached.tokens[handlePoint.yIndex].value = handlePoint.y;
-            });
-            const nextD = serializePathTokens(attached.tokens);
-            pathUpdates[attached.pathId] = nextD;
-            const pathEl = svg.querySelector(`[data-preview-path="${attached.pathId}"]`);
-            if (pathEl) pathEl.setAttribute('d', nextD);
-            this._syncPathHandleDom(svg, attached.pathId, attached.handles);
-          });
-          this._queueScenePathUpdates(sceneKey, pathUpdates);
-        }
-        return;
-      }
-
-      if (kind === 'path') {
-        const handlePoint = this._positionDrag.pathHandles[this._positionDrag.pointIndex];
-        const nextX = this._positionDrag.origin.x + dx;
-        const nextY = this._positionDrag.origin.y + dy;
-        this._positionDrag.pathTokens[handlePoint.xIndex].value = nextX;
-        this._positionDrag.pathTokens[handlePoint.yIndex].value = nextY;
-        handlePoint.x = nextX;
-        handlePoint.y = nextY;
-        const nextD = serializePathTokens(this._positionDrag.pathTokens);
-        this._queueScenePathD(sceneKey, this._positionDrag.pathId, nextD);
-        const pathEl = svg.querySelector(`[data-preview-path="${this._positionDrag.pathId}"]`);
-        if (pathEl) pathEl.setAttribute('d', nextD);
-        this._positionDrag.handle.querySelectorAll?.('circle')?.forEach((circle) => {
-          circle.setAttribute('cx', String(Number(nextX.toFixed(2))));
-          circle.setAttribute('cy', String(Number(nextY.toFixed(2))));
-        });
-        if (!this._positionDrag.handle.querySelectorAll) {
-          this._positionDrag.handle.setAttribute('cx', String(Number(nextX.toFixed(2))));
-          this._positionDrag.handle.setAttribute('cy', String(Number(nextY.toFixed(2))));
-        }
-        return;
-      }
-
       const changes = this._positionDrag.values.map(({ componentKey, attr, value }) => ({
         componentKey,
         attr,
@@ -7067,137 +4512,12 @@
 
     _endPositionDrag(event) {
       if (!this._positionDrag) return;
-      const svg = this._posRoot().querySelector('svg[data-position-preview-svg]');
+      const svg = this.shadowRoot.querySelector('svg[data-position-preview-svg]');
       this._positionDrag.handle?.releasePointerCapture?.(event.pointerId);
-      svg?.classList.remove('is-panning');
       this._positionDrag = null;
       this._editingPath = '';
       svg?.classList.remove('is-dragging');
       this._flushEditorUpdate();
-      this._emitConfig();
-    }
-
-    _waterTankOverlayIds() {
-      return ['water-tank', 'water-tank-shell'];
-    }
-
-    _findWaterTankOverlay(preferId = 'water-tank') {
-      const overlays = Array.isArray(this._config?.scene_overlays) ? this._config.scene_overlays : [];
-      return overlays.find((o) => String(o?.id || '') === preferId)
-        || overlays.find((o) => String(o?.id || '').includes('water-tank'))
-        || null;
-    }
-
-    _waterTankEditorBlock(cfg, sensorIds) {
-      const fill = this._findWaterTankOverlay('water-tank') || {};
-      const shell = this._findWaterTankOverlay('water-tank-shell') || {};
-      const box = {
-        x: safeNum(fill.x != null ? fill.x : shell.x, -131.43),
-        y: safeNum(fill.y != null ? fill.y : shell.y, 5.74),
-        width: safeNum(fill.width != null ? fill.width : shell.width, 734.82),
-        height: safeNum(fill.height != null ? fill.height : shell.height, 413.39)
-      };
-      const entity = String(fill.entity || '');
-      const litresEntity = String(fill.tap_action?.entity || '');
-      const hasTank = !!(fill.id || shell.id || (cfg.scene_overlays || []).length);
-      const options = sensorIds.map((id) =>
-        `<option value="${this._escapeHtml(id)}"${id === entity ? ' selected' : ''}>${this._escapeHtml(id)}</option>`
-      ).join('');
-      const litresOptions = sensorIds.map((id) =>
-        `<option value="${this._escapeHtml(id)}"${id === litresEntity ? ' selected' : ''}>${this._escapeHtml(id)}</option>`
-      ).join('');
-      return `
-            <details class="collapsible" data-key="water-tank" style="margin-top:10px"${hasTank ? ' open' : ''}>
-              <summary>Water tank overlay</summary>
-              <div class="grid" style="margin-top:6px">
-                <label>Level sensor</label>
-                <select data-water-tank-field="entity">
-                  <option value="">-- select sensor --</option>
-                  ${options}
-                </select>
-                <label>Tap → more-info entity</label>
-                <select data-water-tank-field="litres_entity">
-                  <option value="">-- select sensor --</option>
-                  ${litresOptions}
-                </select>
-                <label>X</label>
-                <input type="number" step="0.1" data-water-tank-field="x" value="${box.x}">
-                <label>Y</label>
-                <input type="number" step="0.1" data-water-tank-field="y" value="${box.y}">
-                <label>Width</label>
-                <input type="number" step="0.1" min="1" data-water-tank-field="width" value="${box.width}">
-                <label>Height</label>
-                <input type="number" step="0.1" min="1" data-water-tank-field="height" value="${box.height}">
-                <span class="hint">Moves the shell and fill together. Copy the tank pictures to /local/community/tesla-style-energy-flow/overlays/ and pick your own level sensor. Nothing is created until you change a field.</span>
-              </div>
-            </details>`;
-    }
-
-    _updateWaterTankField(field, value) {
-      const overlays = Array.isArray(this._config.scene_overlays)
-        ? this._config.scene_overlays.map((o) => ({ ...o }))
-        : [];
-      const ensureOverlay = (id, base = {}) => {
-        let idx = overlays.findIndex((o) => String(o?.id || '') === id);
-        if (idx < 0) {
-          overlays.push({ id, mode: 'frames', ...base });
-          idx = overlays.length - 1;
-        }
-        return idx;
-      };
-      const defaultBox = {
-        x: 24,
-        y: 286,
-        width: 38,
-        height: 64,
-        preserve_aspect_ratio: 'xMidYMid meet'
-      };
-      const fillIdx = ensureOverlay('water-tank', {
-        ...defaultBox,
-        entity: '',
-        frames: [
-          { max: 12, image: `${TANK_OVERLAY_BASE}/water_tank_empty.png` },
-          { max: 37, image: `${TANK_OVERLAY_BASE}/water_tank_25.png` },
-          { max: 74, image: `${TANK_OVERLAY_BASE}/water_tank_50.png` },
-          { max: 100, image: `${TANK_OVERLAY_BASE}/water_tank_100.png` }
-        ],
-        tap_action: { action: 'more-info', entity: '' },
-        double_tap_action: {
-          action: 'navigate',
-          navigation_path: '/history'
-        }
-      });
-      const shellIdx = ensureOverlay('water-tank-shell', {
-        ...defaultBox,
-        image: `${TANK_OVERLAY_BASE}/water_tank_empty.png`
-      });
-      const fill = overlays[fillIdx];
-      const shell = overlays[shellIdx];
-      if (['x', 'y', 'width', 'height'].includes(field)) {
-        const num = safeNum(value, fill[field] ?? defaultBox[field]);
-        fill[field] = num;
-        shell[field] = num;
-      } else if (field === 'entity') {
-        fill.entity = String(value || '');
-        if (fill.double_tap_action) {
-          fill.double_tap_action = {
-            ...fill.double_tap_action,
-            navigation_path: `/history?entity_id=${encodeURIComponent(fill.entity)}`
-          };
-        }
-      } else if (field === 'litres_entity') {
-        fill.tap_action = {
-          ...(fill.tap_action || {}),
-          action: 'more-info',
-          entity: String(value || '')
-        };
-      }
-      // Keep shell under fill.
-      const ordered = overlays.filter((o) => !this._waterTankOverlayIds().includes(String(o?.id || '')));
-      ordered.push(shell, fill);
-      this._config = deepMerge(defaultConfigFor(this._config), { ...this._config, scene_overlays: ordered });
-      this._configSignature = JSON.stringify(this._config);
-      this._emitConfig();
     }
 
     _render() {
@@ -7207,13 +4527,6 @@
       this.shadowRoot.querySelectorAll('details[data-key]').forEach((d) => {
         if (d.open) openDetailKeys.add(d.dataset.key);
       });
-
-      // Edit Visually takes the whole config column and hides HA's live preview.
-      this._setCardEditorPreviewHidden(!!this._positionEditorOpen);
-      if (this._positionEditorOpen) {
-        this._renderPositionEditorOnly(openDetailKeys);
-        return;
-      }
 
       const sensorIds = this._entityIdsByDomain('sensor');
       const switchIds = this._entityIdsByDomain('switch');
@@ -7230,14 +4543,12 @@
 
       this.shadowRoot.innerHTML = `
         <style>
-          :host { display: block; ${wireColorVars(this._config)}; }
+          :host { display: block; }
           .wrap {
-            position: relative;
             padding: 12px;
             display: grid;
             gap: 12px;
           }
-          .hint b { font-weight: 700; }
           .block {
             border: 1px solid rgba(255,255,255,0.08);
             border-radius: 10px;
@@ -7268,27 +4579,6 @@
             color: var(--primary-text-color);
             font-size: 12px;
             box-sizing: border-box;
-          }
-          .wire-color-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-            gap: 8px;
-          }
-          .wire-color-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            font-size: 13px;
-            color: var(--primary-text-color);
-          }
-          .wire-color-row input[type="color"] {
-            width: 42px;
-            height: 28px;
-            padding: 0;
-            border: 0;
-            background: transparent;
-            cursor: pointer;
           }
           textarea {
             min-height: 46px;
@@ -7321,29 +4611,29 @@
             font-weight: 700;
           }
           .position-editor-modal {
-            position: absolute;
-            inset: 0;
-            z-index: 20;
+            position: fixed;
+            inset: 16px;
+            z-index: 1000;
             display: grid;
-            place-items: stretch;
-            background: #0b1120;
+            place-items: center;
+            background: rgba(2,6,23,0.72);
+            backdrop-filter: blur(10px);
           }
           .position-editor-panel {
             width: 100%;
-            max-width: none;
-            height: 100%;
-            max-height: none;
+            max-width: min(1180px, calc(100vw - 32px));
+            max-height: calc(100vh - 32px);
             min-width: 0;
             overflow: hidden;
             box-sizing: border-box;
-            border: 0;
-            border-radius: 0;
+            border: 1px solid rgba(255,255,255,0.16);
+            border-radius: 10px;
             background: #0b1120;
-            box-shadow: none;
-            padding: 10px 14px 12px;
+            box-shadow: 0 24px 80px rgba(0,0,0,0.5);
+            padding: 14px;
             display: grid;
             grid-template-rows: auto minmax(0, 1fr);
-            gap: 8px;
+            gap: 12px;
           }
           .position-editor-header {
             display: flex;
@@ -7368,25 +4658,13 @@
             text-transform: uppercase;
           }
           .position-editor-workspace {
-            display: grid;
-            grid-template-rows: auto auto minmax(0, 1fr) auto;
-            gap: 8px;
-            align-items: stretch;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            align-items: start;
             min-width: 0;
             min-height: 0;
-            overflow: hidden;
-          }
-          .position-numeric-details {
-            border: 1px solid rgba(148,163,184,0.25);
-            border-radius: 8px;
-            padding: 4px 8px;
             overflow: auto;
-            max-height: 22vh;
-          }
-          .position-numeric-details summary {
-            cursor: pointer;
-            font-size: 12px;
-            opacity: 0.85;
           }
           .position-editor-workspace > label,
           .position-editor-workspace > select {
@@ -7403,6 +4681,14 @@
             min-width: 0;
           }
           @media (max-width: 900px) {
+            .position-editor-modal {
+              inset: 6px;
+            }
+            .position-editor-panel {
+              width: calc(100vw - 12px);
+              max-height: calc(100vh - 12px);
+              padding: 10px;
+            }
             .position-editor-workspace {
               gap: 10px;
             }
@@ -7447,66 +4733,22 @@
           .position-copy-row button:hover {
             background: rgba(56,189,248,0.28);
           }
-          .position-preview-shell {
-            display: grid;
-            grid-template-rows: auto minmax(0, 1fr);
-            gap: 8px;
-            min-width: 0;
-            min-height: 0;
-            height: 100%;
-          }
-          .position-zoom-bar {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            flex-wrap: wrap;
-          }
-          .position-zoom-bar button {
-            border: 1px solid rgba(148,163,184,0.4);
-            background: rgba(30,41,59,0.95);
-            color: #e2e8f0;
-            border-radius: 6px;
-            min-width: 32px;
-            height: 30px;
-            padding: 0 10px;
-            font-size: 14px;
-            font-weight: 700;
-            cursor: pointer;
-          }
-          .position-zoom-bar button:hover { background: rgba(51,65,85,0.95); }
-          .position-zoom-label {
-            min-width: 48px;
-            text-align: center;
-            font-size: 12px;
-            font-weight: 700;
-            opacity: 0.9;
-          }
-          .position-zoom-hint {
-            font-size: 11px;
-            opacity: 0.65;
-          }
           .position-preview-frame {
             border: 1px solid rgba(255,255,255,0.12);
             border-radius: 8px;
             overflow: hidden;
             background: #020617;
             width: 100%;
-            height: 100%;
-            min-height: 0;
+            flex: 0 0 auto;
             box-sizing: border-box;
             min-width: 0;
-            display: flex;
           }
           .position-preview-svg {
             display: block;
             width: 100%;
-            height: 100%;
+            height: auto;
             touch-action: none;
             user-select: none;
-            cursor: grab;
-          }
-          .position-preview-svg.is-panning {
-            cursor: grabbing;
           }
           .position-preview-dim {
             fill: #020817;
@@ -7551,12 +4793,11 @@
             opacity: 0.96;
             filter: drop-shadow(0 0 1px rgba(2,8,23,0.92)) drop-shadow(0 0 3px currentColor);
           }
-          .position-preview-flow.flow-solar { stroke: var(--wire-solar); color: var(--wire-solar); }
-          .position-preview-flow.flow-grid { stroke: var(--wire-grid); color: var(--wire-grid); }
-          .position-preview-flow.flow-green { stroke: var(--wire-battery); color: var(--wire-battery); }
-          .position-preview-flow.flow-home { stroke: var(--wire-home); color: var(--wire-home); }
-          .position-preview-flow.flow-vehicle { stroke: var(--wire-vehicle); color: var(--wire-vehicle); }
-          .position-preview-flow.flow-amber { stroke: var(--wire-heat); color: var(--wire-heat); }
+          .position-preview-flow.flow-solar { stroke: #ffe066; color: #ffe066; }
+          .position-preview-flow.flow-grid { stroke: #ff5d73; color: #ff5d73; }
+          .position-preview-flow.flow-green { stroke: #4ade80; color: #4ade80; }
+          .position-preview-flow.flow-home { stroke: #cbd5e1; color: #cbd5e1; }
+          .position-preview-flow.flow-amber { stroke: #fb923c; color: #fb923c; }
           .position-preview-guide {
             stroke: rgba(226,232,240,0.78);
             stroke-width: 1.5;
@@ -7564,20 +4805,15 @@
             pointer-events: none;
           }
           .position-preview-label,
-          .position-preview-power,
-          .position-preview-extra {
+          .position-preview-power {
             fill: #f8fafc;
             text-anchor: middle;
             paint-order: stroke;
             stroke: rgba(2,6,23,0.8);
             stroke-width: 3px;
             stroke-linejoin: round;
-            pointer-events: auto;
-            cursor: grab;
+            pointer-events: none;
           }
-          .position-preview-power.is-anchor-end { text-anchor: end; }
-          .position-preview-extra.is-anchor-start { text-anchor: start; }
-          .position-preview-extra { pointer-events: none; cursor: default; }
           .position-preview-label {
             font-size: 13px;
             font-weight: 800;
@@ -7588,210 +4824,13 @@
             font-size: 18px;
             font-weight: 800;
           }
-          .position-preview-extra {
-            fill: #f8fafc;
-            font-size: 14px;
-            font-weight: 700;
-            paint-order: stroke;
-            stroke: rgba(2,6,23,0.8);
-            stroke-width: 3px;
-            stroke-linejoin: round;
-            pointer-events: none;
-            opacity: 0.9;
-          }
-          .position-text-grip,
-          .position-guide-handle,
-          .position-node-handle,
-          .position-path-handle {
+          .position-preview-text,
+          .position-guide-handle {
             cursor: grab;
           }
-          .position-preview-svg.is-dragging .position-preview-label,
-          .position-preview-svg.is-dragging .position-preview-power,
-          .position-preview-svg.is-dragging .position-text-grip,
-          .position-preview-svg.is-dragging .position-guide-handle,
-          .position-preview-svg.is-dragging .position-node-handle,
-          .position-preview-svg.is-dragging .position-path-handle {
+          .position-preview-svg.is-dragging .position-preview-text,
+          .position-preview-svg.is-dragging .position-guide-handle {
             cursor: grabbing;
-          }
-          .position-editor-layout {
-            display: grid;
-            grid-template-columns: minmax(200px, 260px) minmax(0, 1fr);
-            gap: 10px;
-            align-items: stretch;
-            min-height: 0;
-            height: 100%;
-          }
-          @media (max-width: 900px) {
-            .position-editor-layout { grid-template-columns: 1fr; height: auto; }
-          }
-          .position-legend {
-            border: 1px solid rgba(148,163,184,0.28);
-            border-radius: 10px;
-            background: rgba(15,23,42,0.72);
-            padding: 10px;
-            display: grid;
-            gap: 10px;
-            max-height: min(70vh, 640px);
-            overflow: auto;
-          }
-          .position-legend-title { font-weight: 700; font-size: 13px; }
-          .position-legend-subtitle { font-weight: 650; font-size: 12px; margin-bottom: 6px; }
-          .position-legend-hint { font-size: 11px; opacity: 0.72; line-height: 1.35; }
-          .position-legend-section { display: grid; gap: 4px; }
-          .position-legend-item {
-            display: grid;
-            grid-template-columns: 16px 14px 1fr;
-            gap: 6px;
-            align-items: center;
-            font-size: 12px;
-            padding: 4px 2px;
-            border-radius: 6px;
-          }
-          .position-legend-layers {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 4px 10px;
-          }
-          .position-legend-wire-head {
-            display: grid;
-            grid-template-columns: 1fr 36px auto;
-            align-items: center;
-            gap: 6px;
-            margin-bottom: 2px;
-          }
-          .position-legend-wire-head .position-legend-subtitle { margin: 0; }
-          .position-legend-hub-col {
-            font-size: 10px;
-            letter-spacing: 0.04em;
-            text-transform: uppercase;
-            opacity: 0.7;
-            text-align: center;
-          }
-          .position-legend-path {
-            display: grid;
-            grid-template-columns: minmax(0, 1fr) 36px auto;
-            gap: 6px;
-            align-items: center;
-            padding: 3px 2px;
-            border-radius: 6px;
-            font-size: 12px;
-          }
-          .position-legend-path-show {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            min-width: 0;
-          }
-          .position-legend-label {
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-          }
-          .position-legend-path-show input,
-          .position-legend-hub input {
-            flex: 0 0 auto;
-            width: 15px;
-            height: 15px;
-            margin: 0;
-          }
-          .position-legend-hub {
-            display: flex;
-            justify-content: center;
-            margin: 0;
-          }
-          .position-legend-path.is-active {
-            background: rgba(56,189,248,0.14);
-            border-color: rgba(56,189,248,0.35);
-          }
-          .position-legend-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; }
-          .position-legend-actions button,
-          .position-legend-focus,
-          .position-point-tools button {
-            border: 1px solid rgba(148,163,184,0.35);
-            background: rgba(30,41,59,0.9);
-            color: #e2e8f0;
-            border-radius: 6px;
-            padding: 4px 8px;
-            font-size: 11px;
-            cursor: pointer;
-          }
-          .position-legend-actions button:disabled,
-          .position-point-tools button:disabled { opacity: 0.4; cursor: not-allowed; }
-          .position-save-layout {
-            width: 100%;
-            border: 1px solid rgba(34,197,94,0.55);
-            background: rgba(34,197,94,0.22);
-            color: #ecfdf5;
-            border-radius: 8px;
-            padding: 10px 12px;
-            font-size: 13px;
-            font-weight: 700;
-            cursor: pointer;
-          }
-          .position-save-layout:hover { background: rgba(34,197,94,0.32); }
-          .position-legend-swatch {
-            width: 12px; height: 12px; border-radius: 999px; display: inline-block;
-            box-shadow: 0 0 0 1px rgba(255,255,255,0.35);
-          }
-          .position-legend-swatch.swatch-node { background: #facc15; }
-          .position-legend-swatch.swatch-label { background: #22c55e; }
-          .position-legend-swatch.swatch-guide { background: #38bdf8; }
-          .position-legend-swatch.flow-solar { background: var(--wire-solar); }
-          .position-legend-swatch.flow-grid { background: var(--wire-grid); }
-          .position-legend-swatch.flow-green { background: var(--wire-battery); }
-          .position-legend-swatch.flow-home { background: var(--wire-home); }
-          .position-legend-swatch.flow-vehicle { background: var(--wire-vehicle); }
-          .position-legend-swatch.flow-amber { background: var(--wire-heat); }
-          .position-legend-count { opacity: 0.65; font-size: 11px; }
-          .position-node-caption {
-            fill: #fef08a;
-            font-size: 10px;
-            font-weight: 700;
-            text-anchor: middle;
-            pointer-events: none;
-            paint-order: stroke;
-            stroke: rgba(15,23,42,0.9);
-            stroke-width: 3px;
-          }
-          .position-path-point-index {
-            fill: #0f172a;
-            font-size: 9px;
-            font-weight: 800;
-            text-anchor: middle;
-            pointer-events: none;
-          }
-          .position-path-handle-group.is-selected-point .position-path-handle {
-            fill: #fff;
-            stroke: #ef4444;
-            stroke-width: 3;
-          }
-          .position-preview-flow-group.is-selected-path .position-preview-flow {
-            stroke-width: 3.4;
-            opacity: 1;
-          }
-          .position-node-handle {
-            fill: rgba(250,204,21,0.92);
-            stroke: rgba(15,23,42,0.95);
-            stroke-width: 2.5;
-          }
-          .position-inverter-handle {
-            fill: rgba(251,191,36,0.98);
-            stroke: #fff;
-            stroke-width: 3;
-            filter: drop-shadow(0 0 6px rgba(251,191,36,0.75));
-          }
-          .position-path-handle-group {
-            cursor: grab;
-          }
-          .position-path-handle-hit {
-            fill: rgba(248,113,113,0.01);
-            stroke: none;
-          }
-          .position-path-handle {
-            fill: rgba(248,113,113,0.95);
-            stroke: rgba(248,250,252,0.98);
-            stroke-width: 2.5;
-            filter: drop-shadow(0 0 4px rgba(248,113,113,0.85));
           }
           .position-text-grip,
           .position-guide-handle {
@@ -7978,28 +5017,6 @@
               <input type="number" step="0.01" data-path="scene_scale" value="${safeNum(cfg.scene_scale, 1)}">
               <label>Font scale</label>
               <input type="number" step="0.05" min="0.75" max="1.35" data-path="font_scale" value="${safeNum(cfg.font_scale, 1)}">
-              <label>Idle label opacity (${Math.round(clamp(safeNum(cfg.inactive_label_opacity, 0.62), 0.15, 1) * 100)}%)</label>
-              <input type="range" min="0.15" max="1" step="0.01" data-path="inactive_label_opacity" value="${clamp(safeNum(cfg.inactive_label_opacity, 0.62), 0.15, 1)}">
-              <label>Frame height (aspect)</label>
-              <input type="number" step="1" min="280" max="640" data-path="scene_frame_height" value="${safeNum(cfg.scene_frame_height, 460)}">
-              <span class="hint">Outer window height at width 600. The sample pictures use 450. Lower = wider; higher = taller.</span>
-              <label>Top matte / crop</label>
-              <input type="number" step="1" min="-150" max="180" data-path="scene_pad_top" value="${safeNum(cfg.scene_pad_top, 0)}">
-              <label>Bottom matte / crop</label>
-              <input type="number" step="1" min="-150" max="180" data-path="scene_pad_bottom" value="${safeNum(cfg.scene_pad_bottom, 0)}">
-              <label>Matte colour (optional)</label>
-              <input data-path="scene_matte_color" value="${this._escapeHtml(cfg.scene_matte_color || '')}" placeholder="#1c1c1c or blank for card colour">
-              <label>Wire colours</label>
-              <div class="wire-color-grid">
-                ${this._wireColorRow('Home', 'home')}
-                ${this._wireColorRow('Powerwall', 'battery')}
-                ${this._wireColorRow('Solar', 'solar')}
-                ${this._wireColorRow('Vehicle', 'vehicle')}
-                ${this._wireColorRow('Grid', 'grid')}
-                ${this._wireColorRow('Heat pump', 'heat_pump')}
-              </div>
-              <span class="hint">Each wire keeps this colour while power is flowing, either direction. Idle wires stay faint. Match these to the history graph.</span>
-              <span class="hint">Positive = solid band (shrinks picture). Negative = crop into the picture (cut sky/ground). Frame height sets the starting aspect so you are not stuck with 600×460 letterboxing.</span>
               <label>${this._t('editor.field_smoothing', 'Smoothing (sec, 0 = off)')}</label>
               <input type="number" step="1" min="0" max="60" data-path="smoothing_seconds" value="${safeNum(cfg.smoothing_seconds, 0)}">
             </div>
@@ -8010,21 +5027,11 @@
             <h4>${this._t('editor.section_scene_positions', 'Scene positions')}</h4>
             <div class="visual-editor-btn-wrap">
               <button type="button" class="visual-editor-btn position-open-button" data-open-position-editor>${this._t('editor.position_open_button', 'Edit visually')}</button>
-              <span class="hint">Opens full-screen (hides the card preview). Yellow = the inverter. Green = labels. Red = wire points. Blue = guides, off until you tick Guides.</span>
-              <span class="hint">Card size on the dashboard: use the <b>Layout</b> tab (columns × rows). Turn on <b>Fit height to content</b> to remove grey bars above/below the picture.</span>
+              <span class="hint">${this._t('editor.position_hint', 'Battery percent follows the battery kW value automatically. Path geometry stays in YAML/JSON.')}</span>
             </div>
-            ${this._waterTankEditorBlock(cfg, sensorIds)}
             <details class="collapsible position-json-details" data-key="scene-json" style="margin-top:8px">
               <summary>scene_component_map JSON</summary>
               <textarea class="positions-json" data-json-path="scene_component_map" data-commit="change" spellcheck="false">${this._escapeHtml(this._jsonString('scene_component_map'))}</textarea>
-            </details>
-            <details class="collapsible position-json-details" data-key="scene-node-json" style="margin-top:8px">
-              <summary>scene_node_map JSON (node dots)</summary>
-              <textarea class="positions-json" data-json-path="scene_node_map" data-commit="change" spellcheck="false">${this._escapeHtml(this._jsonString('scene_node_map'))}</textarea>
-            </details>
-            <details class="collapsible position-json-details" data-key="scene-path-json" style="margin-top:8px">
-              <summary>scene_path_map JSON (flow lines)</summary>
-              <textarea class="positions-json" data-json-path="scene_path_map" data-commit="change" spellcheck="false">${this._escapeHtml(this._jsonString('scene_path_map'))}</textarea>
             </details>
           </div>
 
@@ -8192,10 +5199,6 @@
               <input data-path="background_asset_base" value="${cfg.background_asset_base || '/local/community/tesla-style-energy-flow/backgrounds'}">
               <label>${this._t('editor.field_background_dim', 'Background dimming (0–1)')}</label>
               <input type="number" min="0" max="1" step="0.1" data-path="background_dim" value="${clamp(safeNum(cfg.background_dim, 1), 0, 1)}">
-              <label>${this._t('editor.field_scene_style', 'House style')}</label>
-              <select data-path="scene_style">
-                ${SCENE_STYLES.map((style) => `<option value="${style}" ${sceneStyleOf(cfg) === style ? 'selected' : ''}>${this._t(`editor.scene_style_${style}`, style)}</option>`).join('')}
-              </select>
               <div class="row">
                 <label>${this._t('editor.field_dynamic_bg', 'Enable dynamic background')}</label>
                 <input type="checkbox" data-path="dynamic_background" ${cfg.dynamic_background ? 'checked' : ''}>
@@ -8268,10 +5271,82 @@
 
       this.shadowRoot.querySelectorAll('button[data-open-position-editor]').forEach((button) => {
         button.addEventListener('click', () => {
-          this._editorLayers = { nodes: true, labels: true, guides: false };
-          this._editorVisiblePaths = new Set(this._positionWiringPathIds());
           this._positionEditorOpen = true;
           this._render();
+        });
+      });
+
+      this.shadowRoot.querySelectorAll('button[data-close-position-editor]').forEach((button) => {
+        button.addEventListener('click', () => {
+          this._flushEditorUpdate();
+          this._positionEditorOpen = false;
+          this._render();
+        });
+      });
+
+      this.shadowRoot.querySelectorAll('button[data-copy-positions]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const target = button.dataset.positionTarget;
+          const sourceSelect = button.parentElement?.querySelector('select[data-position-copy-source]');
+          const source = sourceSelect?.value;
+          if (!source || !target || source === target) return;
+          this._copyScenePositions(source, target);
+          this._render();
+        });
+      });
+
+      this.shadowRoot.querySelectorAll('button[data-toggle-all-paths]').forEach((button) => {
+        button.addEventListener('click', () => {
+          this._showAllPaths = !this._showAllPaths;
+          this._render();
+        });
+      });
+
+      this.shadowRoot.querySelectorAll('select[data-position-scene]').forEach((positionSceneSelect) => {
+        positionSceneSelect.addEventListener('focus', () => {
+          this._editingPath = 'position-scene';
+        });
+        positionSceneSelect.addEventListener('change', () => {
+          this._flushEditorUpdate();
+          this._positionSceneKey = positionSceneSelect.value;
+          this._editingPath = '';
+          this._render();
+        });
+        positionSceneSelect.addEventListener('blur', () => {
+          this._editingPath = '';
+        });
+      });
+
+      this.shadowRoot.querySelectorAll('svg[data-position-preview-svg]').forEach((positionPreviewSvg) => {
+        positionPreviewSvg.addEventListener('pointerdown', (event) => this._beginPositionDrag(event));
+        positionPreviewSvg.addEventListener('pointermove', (event) => this._movePositionDrag(event));
+        positionPreviewSvg.addEventListener('pointerup', (event) => this._endPositionDrag(event));
+        positionPreviewSvg.addEventListener('pointercancel', (event) => this._endPositionDrag(event));
+      });
+
+      this.shadowRoot.querySelectorAll('input[data-position-path]').forEach((el) => {
+        const path = el.dataset.positionPath;
+        el.addEventListener('focus', () => {
+          this._editingPath = `position:${path}`;
+        });
+        el.addEventListener('input', () => {
+          const change = {
+            componentKey: el.dataset.positionComponent,
+            attr: el.dataset.positionAttr,
+            value: safeNum(el.value, 0)
+          };
+          const changes = this._positionLinkedChanges(
+            el.dataset.positionSceneKey,
+            change.componentKey,
+            change.attr,
+            change.value
+          );
+          this._queueScenePositionChanges(el.dataset.positionSceneKey, changes);
+          this._updatePositionPreviewDom(el.dataset.positionSceneKey, changes);
+        });
+        el.addEventListener('blur', () => {
+          this._editingPath = '';
+          this._flushEditorUpdate();
         });
       });
 
@@ -8285,7 +5360,7 @@
           if (el.type === 'checkbox') {
             return el.checked;
           }
-          if (el.type === 'number' || el.type === 'range') {
+          if (el.type === 'number') {
             return safeNum(el.value, 0);
           }
           return el.value;
@@ -8323,46 +5398,24 @@
           }
         });
       });
-
-      this.shadowRoot.querySelectorAll('[data-water-tank-field]').forEach((el) => {
-        const field = el.dataset.waterTankField;
-        if (!field) return;
-        const eventName = this._editorCommitEvent(el);
-        el.addEventListener('focus', () => {
-          this._editingPath = `water-tank:${field}`;
-        });
-        el.addEventListener('blur', () => {
-          this._editingPath = '';
-          this._flushEditorUpdate();
-        });
-        el.addEventListener(eventName, () => {
-          const value = el.type === 'number' ? safeNum(el.value, 0) : el.value;
-          this._updateWaterTankField(field, value);
-        });
-      });
-
       this._lastRenderedHass = this._hass;
       this._pendingEditorRender = false;
     }
   }
 
-  // A custom-element constructor can only be registered once. Aliases get a
-  // thin subclass so the old dashboard type keeps working.
-  function defineCard(name, Base) {
-    if (customElements.get(name)) return;
-    customElements.define(name, name === Base.name ? Base : class extends Base {});
+  if (!customElements.get(CARD_TYPE)) {
+    customElements.define(CARD_TYPE, EnergyFlowProCard);
   }
-  defineCard(CARD_TYPE, EnergyFlowProCard);
-  CARD_ALIASES.forEach((name) => defineCard(name, EnergyFlowProCard));
-  defineCard(`${CARD_TYPE}-editor`, EnergyFlowProCardEditor);
-  CARD_ALIASES.forEach((name) => defineCard(`${name}-editor`, EnergyFlowProCardEditor));
+  if (!customElements.get('tesla-style-energy-flow-editor')) {
+    customElements.define('tesla-style-energy-flow-editor', EnergyFlowProCardEditor);
+  }
 
   window.customCards = window.customCards || [];
   if (!window.customCards.find((c) => c.type === CARD_TYPE)) {
     window.customCards.push({
       type: CARD_TYPE,
       name: 'Tesla Style Energy Flow',
-      description: 'Energy flow card with a house scene, draggable layout, and per-wire colours.'
+      description: 'Flow card with background, configurable entities, and color logic.'
     });
   }
 })();
