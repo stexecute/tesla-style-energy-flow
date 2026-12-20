@@ -6,13 +6,14 @@ A Home Assistant Lovelace card that draws live energy flow on a picture of a hou
 
 ![Tesla Style Energy Flow single EV day](docs/screenshots/house-day-clear-charging.png)
 
-[Features](#features) • [Installation](#installation) • [Usage](#usage) • [Set the card up for your house](#set-the-card-up-for-your-house) • [Heat pump](#heat-pump) • [Troubleshooting](#troubleshooting) • [Screenshots](#screenshots) • [Generating custom images](#generating-custom-images) • [License](#license)
+[Features](#features) • [Installation](#installation) • [Usage](#usage) • [House style](#house-style) • [Set the card up for your house](#set-the-card-up-for-your-house) • [Heat pump](#heat-pump) • [Troubleshooting](#troubleshooting) • [Screenshots](#screenshots) • [Generating custom images](#generating-custom-images) • [License](#license)
 
 ## Features
 
 - Smooth animated SVG flow lines
 - Customisable - One colour per wire, matching the Tesla app by default
 - Dynamic background (weather + day/night + EV charging)
+- Two built-in houses, picked with `scene_style`: the original `classic` house and the `photoreal` sample house. See [House style](#house-style)
 - Adjustable background dimming for custom images (`background_dim`, from `0` to `1`)
 - Scene-specific label/guide/wiring positioning for each background
 - Optional dual-EV support with separate EV1 / EV2 power, battery and charging switch entities
@@ -22,7 +23,7 @@ A Home Assistant Lovelace card that draws live energy flow on a picture of a hou
 - Optional `ev_presence` / `ev2_presence` to show the EV scene when a vehicle is at home, even if it is not charging
 - Configurable thresholds for energy flow visibility.
 - Optional `ev_in_load` / `ev2_in_load` for whole-home meters that already include the draw in `load_power` — the card subtracts EV power from load before flow allocation so the value is not double-counted
-- Optional heat pump wire and label, hidden until you add its power sensor. The sample pictures already include the outdoor unit. See [Heat pump](#heat-pump) 
+- Optional heat pump wire and label, hidden until you add its power sensor. The photoreal pictures already include the outdoor unit; the classic house has its own heat-pump renders. See [Heat pump](#heat-pump) 
 - Optional `smoothing_seconds` (Tesla-style EWMA, default `0`) — set to e.g. `10` to dampen the cloud-induced jumpiness on Solar, Grid, Battery, Load. EV power stays unsmoothed so start/stop transitions remain instant.
 - Optional `battery_invert` if your battery sensor uses the opposite sign convention
 - Battery node hidden automatically when no battery entities are configured
@@ -77,6 +78,7 @@ background: /local/community/tesla-style-energy-flow/backgrounds/scene_day_clear
 dynamic_background: true
 background_asset_base: /local/community/tesla-style-energy-flow/backgrounds
 background_dim: 1.0 # set 0 to disable the dark overlays
+scene_style: classic # or photoreal, see House style
 battery_invert: false
 grid_invert: false
 font_scale: 1.0
@@ -123,9 +125,26 @@ entities:
 
 The card ships with built-in SVG flow paths and scene presets, so no extra `paths:` block is required for a normal install.
 
+## House style
+
+The card ships two houses. `scene_style` picks one, in YAML or under **House style** in the editor's Background section.
+
+| `scene_style` | House | Pictures | Heat pump |
+| --- | --- | --- | --- |
+| `classic` (default) | The original dark house. Each picture has its own camera, and the wires and labels are placed per picture. | `backgrounds/` | Separate `*_heat_pump.png` renders, and the card draws the outdoor unit sprite |
+| `photoreal` | The sample house with a rainwater tank and an outdoor unit, one camera for every picture. | `backgrounds/photoreal/` | Already in every picture, so there are no twins and the sprite is off |
+
+A card without `scene_style` is `classic`, so a dashboard made before the photoreal house existed looks the way it did. The style sets the picture folder, the stock wires, the label positions, the node positions, and the frame height (460 for classic, 450 for photoreal). Anything you placed yourself with **Edit visually** is kept when you switch, so after a switch you may want to clear your own `scene_path_map`, `scene_component_map`, and `scene_node_map`, because they were drawn on the other house.
+
+```yaml
+scene_style: photoreal
+```
+
+A `background` or `background_map` entry that points at your own file is shown as it is, whatever the style.
+
 ## Set the card up for your house
 
-The pictures that ship in `dist/backgrounds/` are one sample house: solar on the roof, a white battery, a grey outdoor heat pump on the right, and a dark green rainwater tank on the left. The wires and labels are already lined up on it, so you can use that set as it is. To show your own house, make a matching set of pictures and then drag the labels and wires onto them.
+The rest of this guide uses the photoreal sample house (`scene_style: photoreal`). Its pictures in `dist/backgrounds/photoreal/` are one sample house: solar on the roof, a white battery, a grey outdoor heat pump on the right, and a dark green rainwater tank on the left. The wires and labels are already lined up on it, so you can use that set as it is. To show your own house, make a matching set of pictures and then drag the labels and wires onto them.
 
 ### 1. Add the card and the sensors
 
@@ -139,9 +158,12 @@ The card swaps whole pictures. It does not move the house between day, night, ra
 
 ### 3. Install the pictures
 
-Skip this step if you are keeping the sample house that HACS installed. For your own pictures, copy the PNGs to:
+Skip this step if you are keeping a house that HACS installed. For your own pictures, copy the PNGs to the folder of the style you start from:
 
-`/config/www/community/tesla-style-energy-flow/backgrounds/`
+- `classic`: `/config/www/community/tesla-style-energy-flow/backgrounds/`
+- `photoreal`: `/config/www/community/tesla-style-energy-flow/backgrounds/photoreal/`
+
+`background` and `background_asset_base` stay as below for both; the card adds `photoreal/` itself.
 
 In the card:
 
@@ -207,25 +229,26 @@ Per-scene wire and label overrides, if you outgrow **Edit visually**, are `scene
 ## Heat pump
 
 Adding a `heat_pump_power` sensor turns on a heat pump label and an amber feed
-from the inverter, plus a live kW readout. On the sample house the grey unit is
-already painted on the right-hand wall, so the card does not draw a second unit
-on top.
+from the inverter, plus a live kW readout. On the photoreal house the grey unit
+is already painted on the right-hand wall, so the card does not draw a second
+unit on top. On the classic house the card switches to the heat-pump renders
+and always draws the outdoor unit sprite.
 
 ```yaml
 entities:
   heat_pump_power: sensor.heat_pump_power   # the only required entity
 heat_pump_label: Heat Pump                  # optional custom name
 heat_pump_in_load: false                    # see below
-show_heat_pump_icon: false                  # true draws the sprite on top
+show_heat_pump_icon: false                  # photoreal only: true draws the sprite on top
 thresholds:
   heat_pump_min_w: 50                       # hide the flow below this
 ```
 
 The label and the feed are hidden when `heat_pump_power` is not set. When it is
-set, the card looks for a `*_heat_pump.png` twin of the current scene. In the
-sample those twins are the same pictures, because the unit is already in every
-file. Set `show_heat_pump_icon: true` when your own photos have no outdoor unit
-and you want the card to draw one. A custom `background` or `background_map`
+set, the classic style looks for a `*_heat_pump.png` twin of the current scene.
+The photoreal style has no twins, because the unit is already in every file.
+With `scene_style: photoreal`, set `show_heat_pump_icon: true` when your own
+photos have no outdoor unit and you want the card to draw one. A custom `background` or `background_map`
 image is left as you set it.
 
 ### How the power is allocated
@@ -256,8 +279,9 @@ the troubleshooting entry below.
 
 ### Artwork
 
-The sprite is off by default, because the sample pictures already show the unit.
-Turn `show_heat_pump_icon` on for a photo set that has no outdoor unit of its own.
+In the photoreal style the sprite is off by default, because those pictures
+already show the unit. Turn `show_heat_pump_icon` on for a photo set that has no
+outdoor unit of its own. The classic style always draws it.
 Three sprites ship in `dist/backgrounds/`, picked from the weather and the sun:
 
 | File | Used for |
@@ -367,8 +391,9 @@ Night rain (grid + home + EV)
 ## Files
 
 - `dist/tesla-style-energy-flow.js`: hand-maintained card source used by HACS; it is not generated by a build step
-- `dist/backgrounds/`: packaged background assets used by HACS (12 scenes, the same 12 as `*_heat_pump.png`, 3 sprites)
-- `examples/photoreal-house/`: the same sample house, without the heat-pump filename copies
+- `dist/backgrounds/`: the classic house used by HACS (12 scenes, 12 `*_heat_pump.png` renders, 3 sprites)
+- `dist/backgrounds/photoreal/`: the photoreal sample house (12 scenes)
+- `examples/photoreal-house/`: a copy of the photoreal sample house
 - `dist/overlays/`: optional water-tank frames (`water_tank_empty.png`, `water_tank_25.png`, `water_tank_50.png`, `water_tank_100.png`)
 - `hacs.json`: HACS metadata
 - `examples/lovelace-card.yaml`: config example
@@ -427,7 +452,7 @@ please open an issue and the maintainers will respond promptly.
 
 ## Generating custom images
 
-The house in `dist/backgrounds/` is what a new card shows. It is one invented house, same camera, across clear day, rain, night, one car, and two cars, with a grey outdoor heat pump on the right and a dark green rainwater tank on the left. The wires and labels are already placed on it. The same pictures are in `examples/photoreal-house/`. It is not a real address. Pictures of your own house are what make the card personal, and those need **Edit visually**, because the default wires follow this sample. The method that worked in practice was Nano Banana (Google's Gemini image model, in the Gemini app or Google AI Studio): give it photos of the real house, give it pictures of the style you want, and only then give it the written instructions. With both references attached, it follows the framing much more reliably than a text prompt on its own.
+The house in `dist/backgrounds/photoreal/` is what `scene_style: photoreal` shows. It is one invented house, same camera, across clear day, rain, night, one car, and two cars, with a grey outdoor heat pump on the right and a dark green rainwater tank on the left. The wires and labels are already placed on it. The same pictures are in `examples/photoreal-house/`. It is not a real address. Pictures of your own house are what make the card personal, and those need **Edit visually**, because the default wires follow this sample. The method that worked in practice was Nano Banana (Google's Gemini image model, in the Gemini app or Google AI Studio): give it photos of the real house, give it pictures of the style you want, and only then give it the written instructions. With both references attached, it follows the framing much more reliably than a text prompt on its own.
 
 ### What you attach
 
@@ -479,6 +504,6 @@ Clear sunny day, empty driveway.
 
 For the next file, attach the original photos, the style reference, and the master picture you just accepted. Change only the last line, for example "same camera and same house, clear night, warm window lights, empty driveway" or "same camera and same house, daytime rain, wet driveway, one car parked". Reject any result where the house or the camera moved, and generate that file again.
 
-If you have a heat pump, paint the outdoor unit into every picture, as the sample house does, and leave `show_heat_pump_icon` off. Or leave the unit out of the photos, set `show_heat_pump_icon: true`, and let the card draw the sprite. When the sensor is set, the card also looks for a `*_heat_pump.png` twin of each scene (for example `scene_day_clear_idle_heat_pump.png`). If the unit is already in the main picture, those twins can be copies of the same files. You can replace `heat_pump_icon_day.png` and `heat_pump_icon_rain.png` if you want a different sprite.
+If you have a heat pump, paint the outdoor unit into every picture, as the sample house does, and leave `show_heat_pump_icon` off. Or leave the unit out of the photos, set `show_heat_pump_icon: true`, and let the card draw the sprite. In the classic style, when the sensor is set, the card also looks for a `*_heat_pump.png` twin of each scene (for example `scene_day_clear_idle_heat_pump.png`). If the unit is already in the main picture, those twins can be copies of the same files. The photoreal style needs no twins. You can replace `heat_pump_icon_day.png` and `heat_pump_icon_rain.png` if you want a different sprite.
 
 Copy the finished PNGs to `/config/www/community/tesla-style-energy-flow/backgrounds/`, then follow [Set the card up for your house](#set-the-card-up-for-your-house) from the install step.

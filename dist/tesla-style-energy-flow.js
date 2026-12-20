@@ -75,6 +75,9 @@
         field_background: 'Background URL',
         field_background_base: 'Background Assets Base (auto)',
         field_background_dim: 'Intensità oscuramento sfondo (0–1)',
+        field_scene_style: 'Stile della casa',
+        scene_style_classic: 'Classica (casa originale)',
+        scene_style_photoreal: 'Fotorealistica (nuova casa)',
         field_grid_invert: 'Inverti segno rete',
         field_ev_in_load: 'Potenza EV gia inclusa nel consumo casa',
         field_ev2_in_load: 'Potenza EV 2 gia inclusa nel consumo casa',
@@ -172,6 +175,9 @@
         field_background: 'Background URL',
         field_background_base: 'Background Assets Base (auto)',
         field_background_dim: 'Background dimming (0–1)',
+        field_scene_style: 'House style',
+        scene_style_classic: 'Classic (original house)',
+        scene_style_photoreal: 'Photoreal (new house)',
         field_grid_invert: 'Invert grid sign',
         field_ev_in_load: 'EV power already included in home load',
         field_ev2_in_load: 'EV 2 power already included in home load',
@@ -269,6 +275,9 @@
         field_background: 'URL de fondo',
         field_background_base: 'Base de assets de fondo (auto)',
         field_background_dim: 'Oscurecimiento del fondo (0–1)',
+        field_scene_style: 'Estilo de la casa',
+        scene_style_classic: 'Clásica (casa original)',
+        scene_style_photoreal: 'Fotorrealista (casa nueva)',
         field_grid_invert: 'Invertir signo de red',
         field_ev_in_load: 'Potencia EV ya incluida en consumo casa',
         field_ev2_in_load: 'Potencia EV 2 ya incluida en consumo casa',
@@ -366,6 +375,9 @@
         field_background: 'URL du fond',
         field_background_base: 'Base assets fond (auto)',
         field_background_dim: 'Assombrissement du fond (0–1)',
+        field_scene_style: 'Style de la maison',
+        scene_style_classic: 'Classique (maison d\'origine)',
+        scene_style_photoreal: 'Photoréaliste (nouvelle maison)',
         field_grid_invert: 'Inverser signe reseau',
         field_ev_in_load: 'Puissance EV deja incluse dans conso maison',
         field_ev2_in_load: 'Puissance EV 2 deja incluse dans conso maison',
@@ -463,6 +475,9 @@
         field_background: 'Hintergrund URL',
         field_background_base: 'Hintergrund Asset-Basis (auto)',
         field_background_dim: 'Hintergrund abdunkeln (0–1)',
+        field_scene_style: 'Haus-Stil',
+        scene_style_classic: 'Klassisch (ursprüngliches Haus)',
+        scene_style_photoreal: 'Fotorealistisch (neues Haus)',
         field_grid_invert: 'Netz-Vorzeichen invertieren',
         field_ev_in_load: 'EV-Leistung bereits im Hausverbrauch enthalten',
         field_ev2_in_load: 'EV 2 Leistung bereits im Hausverbrauch enthalten',
@@ -560,6 +575,9 @@
         field_background: 'URL do fundo',
         field_background_base: 'Base dos arquivos de fundo (auto)',
         field_background_dim: 'Escurecimento do fundo (0–1)',
+        field_scene_style: 'Estilo da casa',
+        scene_style_classic: 'Clássica (casa original)',
+        scene_style_photoreal: 'Fotorrealista (casa nova)',
         field_grid_invert: 'Inverter sinal da rede',
         field_ev_in_load: 'Potência do EV já incluída no consumo da casa',
         field_ev2_in_load: 'Potência do EV 2 já incluída no consumo da casa',
@@ -657,6 +675,9 @@
         field_background: 'URL do fundo',
         field_background_base: 'Base dos ficheiros de fundo (auto)',
         field_background_dim: 'Escurecimento do fundo (0–1)',
+        field_scene_style: 'Estilo da casa',
+        scene_style_classic: 'Clássica (casa original)',
+        scene_style_photoreal: 'Fotorrealista (casa nova)',
         field_grid_invert: 'Inverter sinal da rede',
         field_ev_in_load: 'Potência do EV já incluída no consumo da casa',
         field_ev2_in_load: 'Potência do EV 2 já incluída no consumo da casa',
@@ -1543,26 +1564,60 @@
         return { x: ox, y: oy };
       }
     }
-    if (nodeKey === 'heat-pump') return heatPumpOrigin(sceneKey);
-    return POSITION_EDITOR_NODE_ORIGINS[nodeKey] || Object.freeze({ x: 0, y: 0 });
+    const layout = sceneLayoutFor(config);
+    if (nodeKey === 'heat-pump') return layout.heatPumpOrigin(sceneKey);
+    if (nodeKey === 'inverter') return layout.inverterOrigin(sceneKey);
+    return layout.nodeOrigins[nodeKey] || Object.freeze({ x: 0, y: 0 });
+  }
+
+  // Paths from `paths:` in the config. An editor save writes every default
+  // into the YAML, so a stock path of the *other* style is treated as unset:
+  // switching scene_style must not leave the previous house's wires behind.
+  function styleConfigPathProfile(config) {
+    const layout = sceneLayoutFor(config);
+    const foreign = Object.values(SCENE_LAYOUTS).filter((other) => other !== layout);
+    const profile = {};
+    Object.entries(FLOW_PATH_KEYS).forEach(([pathId, configKey]) => {
+      const own = layout.paths[configKey];
+      const d = config && config.paths ? config.paths[configKey] : '';
+      const usable = typeof d === 'string' && d.trim()
+        && !foreign.some((other) => other.paths[configKey] === d && d !== own);
+      const value = usable ? d : own;
+      if (value) profile[pathId] = value;
+    });
+    return profile;
   }
 
   function resolveScenePathProfile(config, sceneKey) {
     const cfg = config || {};
-    const configProfile = profileFromConfigPaths(cfg.paths);
+    const layout = sceneLayoutFor(cfg);
+    const configProfile = styleConfigPathProfile(cfg);
     const defaults = cfg.entities && cfg.entities.heat_pump_power
-      ? SCENE_FLOW_PATH_MAP
-      : STANDARD_SCENE_FLOW_PATH_MAP;
+      ? layout.pathMap
+      : layout.standardPathMap;
     const userMap = cfg.scene_path_map || {};
     const pngKey = String(sceneKey || '').replace(/\.jpe?g$/i, '.png');
     const shared = userMap['*'] || userMap.default || {};
+    const sceneDefaults = defaults[pngKey] || defaults[sceneKey] || {};
+    if (layout.style === 'classic') {
+      // Every classic picture has its own camera, so the scene's stock wires
+      // sit above `paths:` and stay in place under partial user edits.
+      const merged = {
+        ...configProfile,
+        ...sceneDefaults,
+        ...shared,
+        ...(userMap[pngKey] || {}),
+        ...(userMap[sceneKey] || {})
+      };
+      return orientHubFirstProfile(merged, layout.inverterOrigin(pngKey));
+    }
     const hasUserLayout = Object.keys(shared).length > 0
       || Object.keys(userMap[pngKey] || {}).length > 0
       || Object.keys(userMap[sceneKey] || {}).length > 0;
     // User-dragged flows win. Still merge configProfile underneath so any
     // path not present in the scene map keeps a sensible fallback.
     return orientHubFirstProfile({
-      ...((!hasUserLayout && (defaults[pngKey] || defaults[sceneKey])) || {}),
+      ...((!hasUserLayout && sceneDefaults) || {}),
       ...configProfile,
       ...shared,
       ...(userMap[pngKey] || {}),
@@ -1586,13 +1641,14 @@
         if (typeof profile[id] === 'string') set.add(`${id}\n${profile[id]}`);
       });
     };
-    Object.values(SCENE_FLOW_PATH_MAP).forEach(add);
-    Object.values(STANDARD_SCENE_FLOW_PATH_MAP).forEach(add);
-    Object.values(ORIGINAL_SCENE_PATH_OVERRIDES).forEach(add);
-    add({
-      'line-solar-load': DEFAULT_CONFIG.paths.line_solar_load,
-      'line-grid-load': DEFAULT_CONFIG.paths.line_grid_load,
-      'line-battery-load': DEFAULT_CONFIG.paths.line_battery_load
+    Object.values(SCENE_LAYOUTS).forEach((layout) => {
+      Object.values(layout.pathMap).forEach(add);
+      Object.values(layout.standardPathMap).forEach(add);
+      add({
+        'line-solar-load': layout.paths.line_solar_load,
+        'line-grid-load': layout.paths.line_grid_load,
+        'line-battery-load': layout.paths.line_battery_load
+      });
     });
     stockDeviceFirstPaths = set;
     return set;
@@ -1658,12 +1714,27 @@
     return out;
   }
 
-  function orientHubFirstProfile(profile) {
+  // `hub` (classic style only): a hand-written path from an older config was
+  // also drawn device → junction, so it is turned round when its last point
+  // is the one sitting on the junction.
+  function orientHubFirstProfile(profile, hub) {
     const stock = stockDeviceFirstPathSet();
     const out = { ...(profile || {}) };
     HUB_FIRST_PATH_IDS.forEach((id) => {
       const d = out[id];
-      if (typeof d === 'string' && stock.has(`${id}\n${d}`)) out[id] = reverseSvgPath(d);
+      if (typeof d !== 'string') return;
+      if (stock.has(`${id}\n${d}`)) {
+        out[id] = reverseSvgPath(d);
+        return;
+      }
+      if (!hub) return;
+      const { handles } = parsePathHandles(d);
+      if (handles.length < 2) return;
+      const first = handles[0];
+      const last = handles[handles.length - 1];
+      const fromFirst = Math.hypot(first.x - hub.x, first.y - hub.y);
+      const fromLast = Math.hypot(last.x - hub.x, last.y - hub.y);
+      if (fromLast + 4 < fromFirst) out[id] = reverseSvgPath(d);
     });
     return out;
   }
@@ -1855,6 +1926,27 @@
     ].join(';');
   }
 
+
+  // ---------------------------------------------------------------------
+  // Scene styles. "classic" is the original dark house (per-scene cameras,
+  // separate heat-pump renders); "photoreal" is the sample house that shares
+  // one camera across every picture. Each style brings its own artwork
+  // folder, wire geometry, label layout, and node origins.
+  // ---------------------------------------------------------------------
+  const SCENE_STYLES = Object.freeze(['classic', 'photoreal']);
+  const DEFAULT_SCENE_STYLE = 'classic';
+
+  function sceneStyleOf(config) {
+    const raw = String((config && config.scene_style) || '').trim().toLowerCase();
+    return SCENE_STYLES.includes(raw) ? raw : DEFAULT_SCENE_STYLE;
+  }
+
+  function lastPathPoint(d) {
+    const nums = String(d || '').match(/-?\d+(?:\.\d+)?/g);
+    if (!nums || nums.length < 2) return null;
+    return Object.freeze({ x: Number(nums[nums.length - 2]), y: Number(nums[nums.length - 1]) });
+  }
+
   const DEFAULT_CONFIG = Object.freeze({
     type: `custom:${CARD_TYPE}`,
     title: 'Tesla Style Energy Flow',
@@ -1862,6 +1954,10 @@
     background: '/local/community/tesla-style-energy-flow/backgrounds/scene_day_clear_idle.png',
     dynamic_background: true,
     background_dim: 1,
+    // Which built-in house to show: 'classic' (the original dark house) or
+    // 'photoreal' (the sample house with heat pump and rainwater tank).
+    // Decides the artwork folder plus the stock wires, labels, and node spots.
+    scene_style: DEFAULT_SCENE_STYLE,
     background_asset_base: '/local/community/tesla-style-energy-flow/backgrounds',
     show_header: true,
     show_labels: true,
@@ -2014,6 +2110,8 @@
     //   double_tap_action: { ... } }
     node_actions: {},
     wire_hub_links: { ...DEFAULT_WIRE_HUB_LINKS },
+    // Stock wires of the photoreal house. The classic style swaps in its own
+    // set, see defaultConfigFor().
     paths: {
       line_solar_load: 'M 392 200 L 426 322',
       line_grid_load: 'M 530 362 Q 480 348 426 322',
@@ -2027,6 +2125,572 @@
       line_heat_pump: 'M 426 322 L 460 348'
     }
   });
+  const PHOTOREAL_DEFAULT_PATHS = DEFAULT_CONFIG.paths;
+
+  const CLASSIC_SCENE_LAYOUT = (() => {
+    const DAY_CLEAR_IDLE_PATHS = Object.freeze({
+        'line-solar-load': 'M 346 287 Q 349 289 351 295 L 352 338',
+        'line-solar-grid': 'M 346 287 Q 349 289 351 295 L 352 378 L 436 404',
+        'line-solar-battery': 'M 346 287 Q 349 289 351 295 L 352 338 L 310 348',
+        'line-grid-load': 'M 434 402 Q 434 402 351 375 Q 352 340 351 341',
+        'line-grid-battery': 'M 352 338 L 310 348',
+        'line-battery-load': 'M 310 348 Q 353 339 352 338',
+        'line-junction-home-load': 'M 354 338 Q 386 330 408 324',
+        'line-wallbox-ev': 'M 164 322 Q 160 368 182 344',
+        'line-wallbox-ev2': 'M 148 312 Q 126 310 112 316'
+    });
+
+    const DAY_CLEAR_CHARGING_PATHS = Object.freeze({
+        'line-solar-load': 'M 346 287 Q 349 289 351 295 L 352 338',
+        'line-solar-grid': 'M 346 287 Q 349 289 351 295 L 352 374 L 434 402',
+        'line-solar-battery': 'M 346 287 Q 349 289 351 295 L 352 340 L 312 348',
+        'line-grid-load': 'M 434 402 Q 434 402 351 375 Q 352 340 351 341',
+        'line-grid-battery': 'M 352 340 L 312 348',
+        'line-battery-load': 'M 310 348 Q 353 339 352 338',
+        'line-junction-home-load': 'M 354 338 Q 386 330 408 324',
+        'line-wallbox-ev': 'M 164 322 Q 160 368 182 344',
+        'line-wallbox-ev2': 'M 148 312 Q 126 310 112 316'
+    });
+
+    const DAY_CLEAR_DUAL_CHARGING_PATHS = Object.freeze({
+        'line-solar-load': 'M 392 284 Q 396 286 398 292 L 401 302 401 337',
+        'line-solar-grid': 'M 392 284 Q 396 286 398 292 L 400 378 476 402',
+        'line-solar-battery': 'M 392 284 Q 396 286 398 292 L 398 338 L 355 347',
+        'line-grid-load': 'M 490 407 Q 441 391 399 376 400 358 400 337',
+        'line-grid-battery': 'M 398 338 L 355 347',
+        'line-battery-load': 'M 355 347 Q 383 342 398 338',
+        'line-junction-home-load': 'M 401 338 Q 428 332 456 325',
+        'line-heat-pump': 'M 399 345 L 497 323',
+        'line-wallbox-ev': 'M 203 323 Q 200 381 220 340',
+        'line-wallbox-ev2': 'M 174 310 Q 161 384 126 315'
+    });
+
+    const SCENE_FLOW_PATH_MAP = Object.freeze({
+      'scene_day_clear_idle.png': DAY_CLEAR_IDLE_PATHS,
+      'scene_day_clear_charging.png': DAY_CLEAR_CHARGING_PATHS,
+      'scene_day_clear_dual_charging.png': DAY_CLEAR_DUAL_CHARGING_PATHS,
+      'image2.png': DAY_CLEAR_IDLE_PATHS,
+      'image.png': DAY_CLEAR_CHARGING_PATHS,
+      'scene_day_rain_idle.png': Object.freeze({
+        'line-solar-load': 'M 343 286 Q 346 288 347 294 L 352 338',
+        'line-solar-grid': 'M 343 286 Q 346 288 347 294 L 352 376 L 436 402',
+        'line-solar-battery': 'M 343 286 Q 346 288 347 294 L 352 330 L 310 342',
+        'line-grid-load': 'M 434 402 Q 434 402 351 375 Q 352 340 351 341',
+        'line-grid-battery': 'M 352 330 L 310 342',
+        'line-battery-load': 'M 310 342 Q 352 334 352 330',
+        'line-junction-home-load': 'M 350 332 Q 386 326 410 318',
+        'line-heat-pump': 'M 348 339 L 435 319',
+        'line-wallbox-ev': 'M 164 314 Q 160 368 182 344',
+        'line-wallbox-ev2': 'M 148 304 Q 126 302 112 308'
+      }),
+      'scene_day_rain_charging.png': Object.freeze({
+        'line-solar-load': 'M 374 260 Q 377 262 379 269 L 382 314',
+        'line-solar-grid': 'M 374 260 Q 377 262 379 269 L 382 354 L 468 378',
+        'line-solar-battery': 'M 374 260 Q 377 262 379 269 L 382 314 L 336 324',
+        'line-grid-load': 'M 464 378 Q 464 376 382 354 Q 382 336 382 314',
+        'line-grid-battery': 'M 382 314 L 336 324',
+        'line-battery-load': 'M 336 324 Q 368 318 382 314',
+        'line-junction-home-load': 'M 382 314 Q 410 308 438 302',
+        'line-heat-pump': 'M 380 321 L 479 300',
+        'line-wallbox-ev': 'M 174 296 Q 164 342 188 314',
+        'line-wallbox-ev2': 'M 164 286 Q 134 280 106 292'
+      }),
+      'scene_day_rain_dual_charging.png': Object.freeze({
+        'line-solar-load': 'M 392 284 Q 395 286 397 292 L 400 305 400 337',
+        'line-solar-grid': 'M 392 284 Q 395 286 397 292 L 399 378 497 411',
+        'line-solar-battery': 'M 392 284 Q 395 286 397 292 L 401 338 L 354 348',
+        'line-grid-load': 'M 532 420 Q 471 402 398 377 399 354 400 334',
+        'line-grid-battery': 'M 401 338 L 354 348',
+        'line-battery-load': 'M 354 348 Q 380 342 401 338',
+        'line-junction-home-load': 'M 400 337 Q 427 331 458 324',
+        'line-heat-pump': 'M 399 345 L 497 323',
+        'line-wallbox-ev': 'M 204 322 Q 202 376 216 345',
+        'line-wallbox-ev2': 'M 171 310 Q 170 378 128 322'
+      }),
+      'scene_night_clear_idle.png': Object.freeze({
+        'line-solar-load': 'M 346 287 Q 349 289 351 295 L 352 338',
+        'line-solar-grid': 'M 346 287 Q 349 289 351 295 L 352 376 L 440 406',
+        'line-solar-battery': 'M 346 287 Q 349 289 351 295 L 352 338 L 310 348',
+        'line-grid-load': 'M 434 402 Q 434 402 351 375 Q 352 340 351 341',
+        'line-grid-battery': 'M 352 338 L 310 348',
+        'line-battery-load': 'M 310 348 Q 353 339 352 338',
+        'line-junction-home-load': 'M 354 338 Q 386 330 408 324',
+        'line-wallbox-ev': 'M 164 322 Q 160 368 182 344',
+        'line-wallbox-ev2': 'M 150 314 Q 128 312 112 318'
+      }),
+      'scene_night_clear_charging.png': Object.freeze({
+        'line-solar-load': 'M 373 267 Q 376 269 378 275 L 382 322',
+        'line-solar-grid': 'M 373 267 Q 376 269 378 275 L 382 360 L 480 392',
+        'line-solar-battery': 'M 373 267 Q 376 269 378 275 L 382 322 L 336 330',
+        'line-grid-load': 'M 478 390 Q 454 384 382 360 Q 382 334 382 326',
+        'line-grid-battery': 'M 382 322 L 336 330',
+        'line-battery-load': 'M 336 330 Q 380 324 382 322',
+        'line-junction-home-load': 'M 382 322 Q 416 316 434 310',
+        'line-heat-pump': 'M 380 329 L 478 306',
+        'line-wallbox-ev': 'M 192 304 Q 184 352 206 326',
+        'line-wallbox-ev2': 'M 180 294 Q 148 286 118 300'
+      }),
+      'scene_night_clear_dual_charging.png': Object.freeze({
+        'line-solar-load': 'M 393 278 Q 396 281 398 287 L 401 305 401 336',
+        'line-solar-grid': 'M 393 278 Q 396 281 398 287 L 400 378 480 401',
+        'line-solar-battery': 'M 393 278 Q 396 281 398 287 L 400 336 L 353 346',
+        'line-grid-load': 'M 511 413 Q 454 397 401 378 400 356 399 337',
+        'line-grid-battery': 'M 400 336 L 353 346',
+        'line-battery-load': 'M 353 346 Q 383 340 400 336',
+        'line-junction-home-load': 'M 402 336 Q 435 329 458 323',
+        'line-heat-pump': 'M 399 345 L 497 323',
+        'line-wallbox-ev': 'M 204 321 Q 199 376 221 341',
+        'line-wallbox-ev2': 'M 174 310 Q 154 390 127 317'
+      }),
+      'scene_night_rain_idle.png': Object.freeze({
+        'line-solar-load': 'M 344 273 Q 347 275 349 280 L 352 338',
+        'line-solar-grid': 'M 344 273 Q 347 275 349 280 L 354 366 L 432 392',
+        'line-solar-battery': 'M 344 273 Q 347 275 349 280 L 354 322 L 310 330',
+        'line-grid-load': 'M 430 392 Q 432 394 356 366 Q 354 340 352 322',
+        'line-grid-battery': 'M 354 322 L 310 330',
+        'line-battery-load': 'M 310 330 Q 354 322 354 322',
+        'line-junction-home-load': 'M 352 324 Q 388 316 406 312',
+        'line-heat-pump': 'M 349 327 L 439 306',
+        'line-wallbox-ev': 'M 166 310 Q 160 354 184 334',
+        'line-wallbox-ev2': 'M 150 300 Q 126 296 110 306'
+      }),
+      'scene_night_rain_charging.png': Object.freeze({
+        'line-solar-load': 'M 345 288 Q 348 290 350 296 L 352 338',
+        'line-solar-grid': 'M 345 288 Q 348 290 350 296 L 350 376 L 434 402',
+        'line-solar-battery': 'M 345 288 Q 348 290 350 296 L 352 338 L 310 348',
+        'line-grid-load': 'M 434 402 Q 434 402 351 375 Q 352 340 351 341',
+        'line-grid-battery': 'M 352 338 L 310 348',
+        'line-battery-load': 'M 310 348 Q 353 339 352 338',
+        'line-junction-home-load': 'M 352 334 Q 386 326 410 320',
+        'line-heat-pump': 'M 351 345 L 444 323',
+        'line-wallbox-ev': 'M 164 314 Q 160 356 182 332',
+        'line-wallbox-ev2': 'M 150 304 Q 128 300 112 308'
+      }),
+      'scene_night_rain_dual_charging.png': Object.freeze({
+        'line-solar-load': 'M 393 283 Q 396 285 398 291 L 398 300 398 338',
+        'line-solar-grid': 'M 393 283 Q 396 285 398 291 L 398 376 470 400',
+        'line-solar-battery': 'M 393 283 Q 396 285 398 291 L 401 337 L 355 347',
+        'line-grid-load': 'M 504 409 Q 452 391 398 376 399 357 400 338',
+        'line-grid-battery': 'M 401 337 L 355 347',
+        'line-battery-load': 'M 355 347 Q 382 342 401 337',
+        'line-junction-home-load': 'M 401 336 Q 431 329 458 323',
+        'line-heat-pump': 'M 399 345 L 497 323',
+        'line-wallbox-ev': 'M 204 322 Q 199 380 223 338',
+        'line-wallbox-ev2': 'M 173 310 Q 156 388 129 317'
+      })
+    });
+
+    // Keep the original scene geometry for cards without a configured heat pump.
+    const ORIGINAL_SCENE_PATH_OVERRIDES = Object.freeze({
+      "scene_day_clear_idle.png": Object.freeze({
+        "line-solar-load": "M 351 292 L 352 338 L 352 338",
+        "line-solar-grid": "M 350 292 L 352 378 L 436 404",
+        "line-solar-battery": "M 350 292 L 352 338 L 310 348"
+      }),
+      "scene_day_clear_charging.png": Object.freeze({
+        "line-solar-load": "M 351 292 L 352 338 L 352 338",
+        "line-solar-grid": "M 350 292 L 352 374 L 434 402",
+        "line-solar-battery": "M 350 292 L 352 340 L 312 348"
+      }),
+      "scene_day_clear_dual_charging.png": Object.freeze({
+        "line-solar-load": "M 394 287 L 401 302 401 337",
+        "line-solar-grid": "M 401 341 L 400 378 476 402",
+        "line-solar-battery": "M 400 337 L 398 338 L 355 347"
+      }),
+      "image2.png": Object.freeze({
+        "line-solar-load": "M 351 292 L 352 338 L 352 338",
+        "line-solar-grid": "M 350 292 L 352 378 L 436 404",
+        "line-solar-battery": "M 350 292 L 352 338 L 310 348"
+      }),
+      "image.png": Object.freeze({
+        "line-solar-load": "M 351 292 L 352 338 L 352 338",
+        "line-solar-grid": "M 350 292 L 352 374 L 434 402",
+        "line-solar-battery": "M 350 292 L 352 340 L 312 348"
+      }),
+      "scene_day_rain_idle.png": Object.freeze({
+        "line-solar-load": "M 351 292 L 352 338 L 352 338",
+        "line-solar-grid": "M 350 288 L 352 376 L 436 402",
+        "line-solar-battery": "M 350 288 L 352 330 L 310 342"
+      }),
+      "scene_day_rain_charging.png": Object.freeze({
+        "line-solar-load": "M 380 272 L 382 316",
+        "line-solar-grid": "M 380 272 L 382 354 L 468 378",
+        "line-solar-battery": "M 380 276 L 382 314 L 336 324"
+      }),
+      "scene_day_rain_dual_charging.png": Object.freeze({
+        "line-solar-load": "M 398 291 L 400 305 400 337",
+        "line-solar-grid": "M 400 336 L 399 378 497 411",
+        "line-solar-battery": "M 401 337 L 401 338 L 354 348"
+      }),
+      "scene_night_clear_idle.png": Object.freeze({
+        "line-solar-load": "M 351 292 L 352 338 L 352 338",
+        "line-solar-grid": "M 352 296 L 352 376 L 440 406",
+        "line-solar-battery": "M 350 292 L 352 338 L 310 348"
+      }),
+      "scene_night_clear_charging.png": Object.freeze({
+        "line-solar-load": "M 376 278 L 382 322",
+        "line-solar-grid": "M 378 282 L 382 360 L 480 392",
+        "line-solar-battery": "M 378 280 L 382 322 L 336 330"
+      }),
+      "scene_night_clear_dual_charging.png": Object.freeze({
+        "line-solar-load": "M 397 289 L 401 305 401 336",
+        "line-solar-grid": "M 400 337 L 400 378 480 401",
+        "line-solar-battery": "M 402 336 L 400 336 L 353 346"
+      }),
+      "scene_night_rain_idle.png": Object.freeze({
+        "line-solar-load": "M 351 292 L 352 338 L 352 338",
+        "line-solar-grid": "M 350 284 L 354 366 L 432 392",
+        "line-solar-battery": "M 350 286 L 354 322 L 310 330"
+      }),
+      "scene_night_rain_charging.png": Object.freeze({
+        "line-solar-load": "M 351 292 L 352 338 L 352 338",
+        "line-solar-grid": "M 350 290 L 350 376 L 434 402",
+        "line-solar-battery": "M 350 290 L 352 338 L 310 348"
+      }),
+      "scene_night_rain_dual_charging.png": Object.freeze({
+        "line-solar-load": "M 396 287 L 398 300 398 338",
+        "line-solar-grid": "M 399 340 L 398 376 470 400",
+        "line-solar-battery": "M 399 336 L 401 337 L 355 347"
+      })
+    });
+    const STANDARD_SCENE_FLOW_PATH_MAP = Object.freeze(Object.fromEntries(
+      Object.entries(SCENE_FLOW_PATH_MAP).map(([scene, profile]) => [
+        scene, Object.freeze({ ...profile, ...(ORIGINAL_SCENE_PATH_OVERRIDES[scene] || {}) })
+      ])
+    ));
+
+
+    const ORIGINAL_SCENE_COMPONENT_OVERRIDES = Object.freeze({
+      "image2.png": Object.freeze({
+        "grid-label": Object.freeze({"x":4,"y":-14}),
+        "grid-power": Object.freeze({"x":4,"y":8}),
+        "grid-guide": Object.freeze({"x1":4,"y1":26,"x2":4,"y2":64}),
+        "load-label": Object.freeze({"x":-32,"y":-64}),
+        "load-power": Object.freeze({"x":-32,"y":-42}),
+        "load-guide": Object.freeze({"x1":-32,"y1":-6,"x2":-32,"y2":68})
+      }),
+      "image.png": Object.freeze({
+        "load-label": Object.freeze({"x":-32,"y":-20}),
+        "load-power": Object.freeze({"x":-12,"y":2}),
+        "load-guide": Object.freeze({"x1":-32,"y1":2,"x2":-32,"y2":66})
+      })
+    });
+    // Where the scene paths meet the artwork, identical in the renders with and
+    // without heat pump:
+    //   home      end of line-junction-home-load (left edge of the distribution
+    //             box, which is the four-pane window block without a heat pump)
+    //   battery   start of line-battery-load (top-right corner of the battery)
+    //   gridCable point on line-grid-load, on the visible ground cable, high
+    //             enough to leave room for a guide and text below it
+    //   ev, ev2   end of line-wallbox-ev / line-wallbox-ev2 (the car's plug)
+    // The guides are derived from these so each one drops vertically onto its
+    // object.
+    const SCENE_ANCHORS = Object.freeze({
+      'scene_day_clear_idle.png': Object.freeze({ home: [408, 324], battery: [310, 348], gridCable: [397, 390], ev: [182, 344], ev2: [112, 316] }),
+      'scene_day_clear_charging.png': Object.freeze({ home: [408, 324], battery: [310, 348], gridCable: [397, 390], ev: [182, 344], ev2: [112, 316] }),
+      'scene_day_clear_dual_charging.png': Object.freeze({ home: [456, 325], battery: [355, 347], gridCable: [439, 390], ev: [220, 340], ev2: [126, 315], dual: true }),
+      'scene_day_rain_idle.png': Object.freeze({ home: [410, 318], battery: [310, 342], gridCable: [397, 390], ev: [182, 344], ev2: [112, 308] }),
+      'scene_day_rain_charging.png': Object.freeze({ home: [438, 302], battery: [336, 324], gridCable: [464, 378], ev: [188, 314], ev2: [106, 292] }),
+      'scene_day_rain_dual_charging.png': Object.freeze({ home: [458, 324], battery: [354, 348], gridCable: [436, 390], ev: [216, 345], ev2: [128, 322], dual: true }),
+      'scene_night_clear_idle.png': Object.freeze({ home: [408, 324], battery: [310, 348], gridCable: [397, 390], ev: [182, 344], ev2: [112, 318] }),
+      'scene_night_clear_charging.png': Object.freeze({ home: [434, 310], battery: [336, 330], gridCable: [478, 390], ev: [206, 326], ev2: [118, 300] }),
+      'scene_night_clear_dual_charging.png': Object.freeze({ home: [458, 323], battery: [353, 346], gridCable: [435, 390], ev: [221, 341], ev2: [127, 317], dual: true }),
+      'scene_night_rain_idle.png': Object.freeze({ home: [406, 312], battery: [310, 330], gridCable: [422, 390], ev: [184, 334], ev2: [110, 306] }),
+      'scene_night_rain_charging.png': Object.freeze({ home: [410, 320], battery: [310, 348], gridCable: [397, 390], ev: [182, 332], ev2: [112, 308] }),
+      'scene_night_rain_dual_charging.png': Object.freeze({ home: [458, 323], battery: [355, 347], gridCable: [446, 390], ev: [223, 338], ev2: [129, 317], dual: true })
+    });
+    // Node group origins from the card markup (translate(...) of each node).
+    const FLOW_LAYOUT_ORIGINS = Object.freeze({
+      load: Object.freeze({ x: 465, y: 247 }),
+      battery: Object.freeze({ x: 314, y: 330 }),
+      grid: Object.freeze({ x: 448, y: 336 }),
+      ev: Object.freeze({ x: 184, y: 332 }),
+      ev2: Object.freeze({ x: 106, y: 316 })
+    });
+    // Vertical rhythm shared by every derived text block.
+    const LAYOUT_LINE_GAP = 22;
+    const LAYOUT_GUIDE_TEXT_GAP = 12;
+
+    const layoutPoint = (x, y) => Object.freeze({ x: Math.round(x), y: Math.round(y) });
+    const layoutSegment = (x1, y1, x2, y2) => Object.freeze({
+      x1: Math.round(x1), y1: Math.round(y1), x2: Math.round(x2), y2: Math.round(y2)
+    });
+    // The dual-charging renders show the house ~8% larger.
+    const anchorScale = (anchors) => (anchors.dual ? 1.08 : 1);
+
+    // Text block above a vertical guide that ends just above the target point.
+    // Coordinates are absolute scene units; `origin` converts them to the node.
+    function textAboveTarget(prefix, origin, x, targetY, guideLength) {
+      const guideBottom = targetY - origin.y;
+      const guideTop = guideBottom - guideLength;
+      const powerY = guideTop - LAYOUT_GUIDE_TEXT_GAP;
+      const localX = x - origin.x;
+      return {
+        [`${prefix}-label`]: layoutPoint(localX, powerY - LAYOUT_LINE_GAP),
+        [`${prefix}-power`]: layoutPoint(localX, powerY),
+        [`${prefix}-guide`]: layoutSegment(localX, guideTop, localX, guideBottom)
+      };
+    }
+
+    // Battery: text below the battery, guide centred on it and reaching up into
+    // its lower face.
+    function batteryAnchoredComponents(anchors) {
+      const s = anchorScale(anchors);
+      const o = FLOW_LAYOUT_ORIGINS;
+      const battX = anchors.battery[0] - 13 * s - o.battery.x;
+      const battBottom = anchors.battery[1] + 54 * s - o.battery.y;
+      return {
+        'battery-label': layoutPoint(battX, battBottom + 20),
+        'battery-power': layoutPoint(battX - 8, battBottom + 38),
+        'battery-guide': layoutSegment(battX, battBottom - 14, battX, battBottom + 6)
+      };
+    }
+
+    // Grid: text below the ground cable, guide rising vertically onto it.
+    function gridAnchoredComponents(anchors) {
+      const o = FLOW_LAYOUT_ORIGINS;
+      const x = anchors.gridCable[0] - o.grid.x;
+      const y = anchors.gridCable[1] - o.grid.y;
+      return {
+        'grid-label': layoutPoint(x, y + 34),
+        'grid-power': layoutPoint(x, y + 34 + LAYOUT_LINE_GAP - 4),
+        'grid-guide': layoutSegment(x, y + 3, x, y + 22)
+      };
+    }
+
+    // Top of the gable window in the heat-pump night renders where it is lit and
+    // reaches under EV 1's value row.
+    const HEAT_PUMP_LIT_WINDOW_TOP = Object.freeze({
+      'scene_night_clear_charging.png': 194,
+      'scene_night_clear_dual_charging.png': 192,
+      'scene_night_rain_dual_charging.png': 192
+    });
+
+    // EV 1 and EV 2: guides drop onto each car's plug. The plugs are only
+    // 70-95 units apart, so the blocks are stacked: EV 2 sits just above its
+    // plug, below the gable window that is lit at night, and EV 1 sits above
+    // it, right of that window. EV 1's guide stays right of EV 2's text.
+    function evAnchoredComponents(anchors, litWindowTop) {
+      const o = FLOW_LAYOUT_ORIGINS;
+      const ev2 = textAboveTarget('ev2', o.ev2, anchors.ev2[0], anchors.ev2[1] - 6, 12);
+      const ev2LabelY = ev2['ev2-label'].y + o.ev2.y;
+      // Where EV 1's value row would clip the lit window, lift it above.
+      const ev1PowerY = Math.min(ev2LabelY - LAYOUT_LINE_GAP - 12, (litWindowTop ?? Infinity) - 6);
+      const ev1GuideTop = ev1PowerY + LAYOUT_GUIDE_TEXT_GAP;
+      const ev1Length = (anchors.ev[1] - 6) - ev1GuideTop;
+      return { ...ev2, ...textAboveTarget('ev', o.ev, anchors.ev[0], anchors.ev[1] - 6, ev1Length) };
+    }
+
+    // Home: vertical guide down onto the centre of the four-pane window block
+    // (scenes without heat pump) or onto the distribution box (heat-pump scenes).
+    function homeAnchoredComponents(anchors, heatPump) {
+      const s = anchorScale(anchors);
+      const x = anchors.home[0] + (heatPump ? 10 : 23) * s;
+      const top = anchors.home[1] - (heatPump ? 13 : 33) * s;
+      return textAboveTarget('load', FLOW_LAYOUT_ORIGINS.load, x, top - 2, heatPump ? 64 : 44);
+    }
+
+    // Solar text sits a little lower than the hand-placed originals, closer to
+    // the roof; the guide keeps its end on the panels.
+    const SOLAR_TEXT_DROP = 20;
+    function loweredSolarComponents(profile) {
+      const label = profile['solar-label'];
+      const power = profile['solar-power'];
+      const guide = profile['solar-guide'];
+      if (!label || !power || !guide) return {};
+      const topAttr = guide.y1 <= guide.y2 ? 'y1' : 'y2';
+      return {
+        'solar-label': layoutPoint(label.x, label.y + SOLAR_TEXT_DROP),
+        'solar-power': layoutPoint(power.x, power.y + SOLAR_TEXT_DROP),
+        'solar-guide': Object.freeze({ ...guide, [topAttr]: guide[topAttr] + SOLAR_TEXT_DROP })
+      };
+    }
+
+    function sceneAnchoredComponents(scene, heatPump, profile) {
+      const anchors = SCENE_ANCHORS[scene];
+      if (!anchors) return {};
+      return {
+        ...loweredSolarComponents(profile),
+        ...batteryAnchoredComponents(anchors),
+        ...gridAnchoredComponents(anchors),
+        ...evAnchoredComponents(anchors, heatPump ? HEAT_PUMP_LIT_WINDOW_TOP[scene] : undefined),
+        ...homeAnchoredComponents(anchors, heatPump)
+      };
+    }
+
+    const STANDARD_SCENE_FLOW_COMPONENT_MAP = Object.freeze(Object.fromEntries(
+      Object.entries(SCENE_FLOW_COMPONENT_MAP).map(([scene, profile]) => [
+        scene, Object.freeze({
+          ...profile,
+          ...(ORIGINAL_SCENE_COMPONENT_OVERRIDES[scene] || {}),
+          ...sceneAnchoredComponents(scene, false, profile)
+        })
+      ])
+    ));
+
+    // Heat pump artwork box relative to its node origin (see #heat-pump-icon).
+    const HEAT_PUMP_ICON = Object.freeze({ right: 35, top: -54 });
+    // The label sits beside the unit on the open ground. Above the unit it would
+    // cross the high-contrast roof eave in most renders.
+    const HEAT_PUMP_COMPONENTS = Object.freeze({
+      'heat-pump-label': Object.freeze({ x: 80, y: -38 }),
+      'heat-pump-power': Object.freeze({ x: 80, y: -20 }),
+      'heat-pump-guide': Object.freeze({ x1: 38, y1: -27, x2: 48, y2: -27 })
+    });
+    // The dual-charging frames leave too little room right of the unit, so the
+    // text sits above it with a vertical guide. It is nudged right at runtime
+    // just far enough to clear the home guide dropping onto the distribution
+    // box on the unit's left (see _fitHeatPumpTextToViewBox).
+    const HEAT_PUMP_DUAL_COMPONENTS = Object.freeze({
+      'heat-pump-label': Object.freeze({ x: 10, y: -86 }),
+      'heat-pump-power': Object.freeze({ x: 10, y: -68 }),
+      'heat-pump-guide': Object.freeze({ x1: 10, y1: -62, x2: 10, y2: -50 })
+    });
+    const HEAT_PUMP_SCENE_COMPONENT_OVERRIDES = Object.freeze({
+      'scene_day_clear_dual_charging.png': HEAT_PUMP_DUAL_COMPONENTS,
+      'scene_day_rain_dual_charging.png': HEAT_PUMP_DUAL_COMPONENTS,
+      'scene_night_clear_dual_charging.png': HEAT_PUMP_DUAL_COMPONENTS,
+      'scene_night_rain_dual_charging.png': HEAT_PUMP_DUAL_COMPONENTS
+    });
+
+    const SCENE_COMPONENTS_WITH_HEAT_PUMP = Object.freeze(Object.fromEntries(
+      Object.entries(SCENE_FLOW_COMPONENT_MAP).map(([scene, components]) => [
+        scene, Object.freeze({
+          ...components,
+          ...sceneAnchoredComponents(scene, true, components),
+          ...HEAT_PUMP_COMPONENTS,
+          ...(HEAT_PUMP_SCENE_COMPONENT_OVERRIDES[scene] || {})
+        })
+      ])
+    ));
+
+    const POSITION_EDITOR_NODE_ORIGINS = Object.freeze({
+      solar: Object.freeze({ x: 286, y: 155 }),
+      grid: Object.freeze({ x: 448, y: 336 }),
+      load: Object.freeze({ x: 465, y: 247 }),
+      battery: Object.freeze({ x: 314, y: 330 }),
+      ev: Object.freeze({ x: 184, y: 332 }),
+      ev2: Object.freeze({ x: 106, y: 316 }),
+      'heat-pump': Object.freeze({ x: 445, y: 365 })
+    });
+
+    // The dual-charging renders are 1376x768 (vs 1536x1024 for every other scene)
+    // AND use a wider camera, so the house sits further right and ~8% larger in
+    // frame. The heat pump therefore needs its own origin in those scenes —
+    // without this it lands mid-driveway and its feed line starts at the battery
+    // instead of the distribution box.
+    const HEAT_PUMP_DEFAULT_ORIGIN = POSITION_EDITOR_NODE_ORIGINS['heat-pump'];
+    // Placed by matching the unit's offset from the house's right-hand corner in
+    // the default framing (corner 461.9,350.4 / origin 445,365) and rescaling by
+    // the 8.1% the house is larger in the dual frame (corner 513.5,349.2).
+    const HEAT_PUMP_DUAL_ORIGIN = Object.freeze({ x: 495, y: 365 });
+    // These two are 1536x1024 like the default scenes but use a tighter camera:
+    // the house sits higher and further right, so the unit needs its own origin.
+    const HEAT_PUMP_DAY_RAIN_CHARGING_ORIGIN = Object.freeze({ x: 477, y: 342 });
+    const HEAT_PUMP_NIGHT_CLEAR_CHARGING_ORIGIN = Object.freeze({ x: 476, y: 348 });
+    const HEAT_PUMP_SCENE_ORIGINS = Object.freeze({
+      'scene_day_clear_dual_charging.png': HEAT_PUMP_DUAL_ORIGIN,
+      'scene_day_rain_dual_charging.png': HEAT_PUMP_DUAL_ORIGIN,
+      'scene_night_clear_dual_charging.png': HEAT_PUMP_DUAL_ORIGIN,
+      'scene_night_rain_dual_charging.png': HEAT_PUMP_DUAL_ORIGIN,
+      'scene_day_rain_charging.png': HEAT_PUMP_DAY_RAIN_CHARGING_ORIGIN,
+      'scene_night_clear_charging.png': HEAT_PUMP_NIGHT_CLEAR_CHARGING_ORIGIN,
+      'scene_day_rain_idle.png': Object.freeze({ x: 433, y: 358 }),
+      'scene_night_rain_idle.png': Object.freeze({ x: 437, y: 346 }),
+      'scene_night_rain_charging.png': Object.freeze({ x: 442, y: 365 })
+    });
+
+    function heatPumpOrigin(sceneKey) {
+      return HEAT_PUMP_SCENE_ORIGINS[sceneKey] || HEAT_PUMP_DEFAULT_ORIGIN;
+    }
+
+    const DEFAULT_PATHS = Object.freeze({
+      line_solar_load: 'M 351 292 L 352 338 L 352 338',
+      line_grid_load: 'M 434 402 Q 434 402 351 375 Q 352 340 351 341',
+      line_battery_load: 'M 310 348 Q 353 339 352 338',
+      line_junction_home_load: 'M 354 338 Q 386 330 408 324',
+      line_wallbox_ev: 'M 164 322 Q 160 368 182 344',
+      line_wallbox_ev2: 'M 148 312 Q 126 310 112 316',
+      line_solar_grid: 'M 350 292 L 352 374 L 434 402',
+      line_solar_battery: 'M 350 292 L 352 338 L 312 348',
+      line_grid_battery: 'M 352 340 L 312 348',
+      line_heat_pump: 'M 352 345 L 447 323'
+    });
+    // The junction every wire meets at: where the solar cable ends.
+    const DEFAULT_INVERTER_ORIGIN = Object.freeze({ x: 352, y: 338 });
+    const INVERTER_ORIGINS = Object.freeze(Object.fromEntries(
+      Object.entries(SCENE_FLOW_PATH_MAP)
+        .map(([scene, profile]) => [scene, lastPathPoint(profile['line-solar-load'])])
+        .filter(([, point]) => point)
+    ));
+
+    return Object.freeze({
+      style: 'classic',
+      assetFolder: '',
+      heatPumpArtwork: true,
+      alwaysShowHeatPumpIcon: true,
+      pathMap: SCENE_FLOW_PATH_MAP,
+      standardPathMap: STANDARD_SCENE_FLOW_PATH_MAP,
+      componentMap: STANDARD_SCENE_FLOW_COMPONENT_MAP,
+      componentMapWithHeatPump: SCENE_COMPONENTS_WITH_HEAT_PUMP,
+      nodeOrigins: POSITION_EDITOR_NODE_ORIGINS,
+      layoutOrigins: FLOW_LAYOUT_ORIGINS,
+      heatPumpOrigin,
+      inverterOrigin: (sceneKey) => INVERTER_ORIGINS[sceneKey] || DEFAULT_INVERTER_ORIGIN,
+      paths: DEFAULT_PATHS,
+      configDefaults: Object.freeze({ scene_frame_height: 460 })
+    });
+  })();
+
+  const PHOTOREAL_SCENE_LAYOUT = Object.freeze({
+    style: 'photoreal',
+    assetFolder: 'photoreal',
+    // The pictures already show the outdoor unit, so there is no second render.
+    heatPumpArtwork: false,
+    alwaysShowHeatPumpIcon: false,
+    pathMap: SCENE_FLOW_PATH_MAP,
+    standardPathMap: STANDARD_SCENE_FLOW_PATH_MAP,
+    componentMap: STANDARD_SCENE_FLOW_COMPONENT_MAP,
+    componentMapWithHeatPump: SCENE_COMPONENTS_WITH_HEAT_PUMP,
+    nodeOrigins: POSITION_EDITOR_NODE_ORIGINS,
+    layoutOrigins: FLOW_LAYOUT_ORIGINS,
+    heatPumpOrigin,
+    inverterOrigin: () => POSITION_EDITOR_NODE_ORIGINS.inverter,
+    paths: PHOTOREAL_DEFAULT_PATHS,
+    configDefaults: Object.freeze({ scene_frame_height: 450 })
+  });
+
+  const SCENE_LAYOUTS = Object.freeze({
+    classic: CLASSIC_SCENE_LAYOUT,
+    photoreal: PHOTOREAL_SCENE_LAYOUT
+  });
+
+  function sceneLayoutFor(config) {
+    return SCENE_LAYOUTS[sceneStyleOf(config)];
+  }
+
+  // The classic renders have no outdoor unit of their own, so the sprite is
+  // always drawn there. The photoreal pictures include one.
+  function heatPumpIconVisible(config) {
+    return sceneLayoutFor(config).alwaysShowHeatPumpIcon || !!(config && config.show_heat_pump_icon);
+  }
+
+  // Defaults for a config, before the user's own values are merged in. The
+  // style decides the stock wire paths and the frame height.
+  const STYLE_DEFAULT_CONFIGS = {};
+  function defaultConfigFor(config) {
+    const style = sceneStyleOf(config);
+    if (!STYLE_DEFAULT_CONFIGS[style]) {
+      const layout = SCENE_LAYOUTS[style];
+      STYLE_DEFAULT_CONFIGS[style] = Object.freeze({
+        ...DEFAULT_CONFIG,
+        ...layout.configDefaults,
+        scene_style: style,
+        paths: layout.paths
+      });
+    }
+    return STYLE_DEFAULT_CONFIGS[style];
+  }
 
   function deepMerge(base, extra) {
     const out = { ...base };
@@ -2120,11 +2784,20 @@
     return BUILT_IN_SCENE_FILES.has(standardFile) ? standardFile : file;
   }
 
-  function configuredSceneUrl(url, base, heatPumpConfigured) {
-    if (!heatPumpConfigured) return url;
+  // Where a built-in scene lives for this config: the style's folder, plus the
+  // heat-pump render for styles that ship one.
+  function styledSceneFile(config, file) {
+    const layout = sceneLayoutFor(config);
+    const heatPump = !!(config && config.entities && config.entities.heat_pump_power);
+    const name = (heatPump && layout.heatPumpArtwork) ? heatPumpSceneFile(file) : file;
+    return layout.assetFolder ? `${layout.assetFolder}/${name}` : name;
+  }
+
+  // A `background:` that points at a built-in scene follows the style too.
+  function configuredSceneUrl(url, base, config) {
     const file = sceneFileName(url);
     if (!BUILT_IN_SCENE_FILES.has(file) || url !== joinAsset(base, file)) return url;
-    return joinAsset(base, heatPumpSceneFile(file));
+    return joinAsset(base, styledSceneFile(config, file));
   }
 
   function compactStringMap(map) {
@@ -2287,7 +2960,7 @@
     }
 
     setConfig(config) {
-      this._config = deepMerge(DEFAULT_CONFIG, config || {});
+      this._config = deepMerge(defaultConfigFor(config), config || {});
       this._initialized = false;
       this._lastAppliedSceneFlowProfile = '';
       this._lastAppliedSceneFlowComponentProfile = '';
@@ -2651,9 +3324,7 @@
 
     _defaultBackgroundMap() {
       const base = this._config.background_asset_base || '/local/community/tesla-style-energy-flow/backgrounds';
-      const fileForConfig = (file) => this._config.entities.heat_pump_power
-        ? heatPumpSceneFile(file)
-        : file;
+      const fileForConfig = (file) => styledSceneFile(this._config, file);
       const out = {};
       Object.entries(SCENE_IMAGE_MAP).forEach(([k, v]) => {
         out[k] = joinAsset(base, fileForConfig(v));
@@ -2685,9 +3356,10 @@
     // nested objects each call, so memoize and invalidate in setConfig().
     _sceneFlowPathMap() {
       if (!this._sceneFlowPathMapCache) {
+        const layout = sceneLayoutFor(this._config);
         const defaults = this._config.entities.heat_pump_power
-          ? SCENE_FLOW_PATH_MAP
-          : STANDARD_SCENE_FLOW_PATH_MAP;
+          ? layout.pathMap
+          : layout.standardPathMap;
         this._sceneFlowPathMapCache = deepMerge(defaults, this._config.scene_path_map || {});
       }
       return this._sceneFlowPathMapCache;
@@ -2695,9 +3367,10 @@
 
     _sceneFlowComponentMap() {
       if (!this._sceneFlowComponentMapCache) {
+        const layout = sceneLayoutFor(this._config);
         const defaults = this._config.entities.heat_pump_power
-          ? SCENE_COMPONENTS_WITH_HEAT_PUMP
-          : STANDARD_SCENE_FLOW_COMPONENT_MAP;
+          ? layout.componentMapWithHeatPump
+          : layout.componentMap;
         this._sceneFlowComponentMapCache = deepMerge(defaults, this._config.scene_component_map || {});
       }
       return this._sceneFlowComponentMapCache;
@@ -2706,7 +3379,7 @@
     _resolveBackground(evCharging, hasSecondaryEv = false, ev2Only = false) {
       const cfg = this._config;
       if (!cfg.dynamic_background) {
-        return configuredSceneUrl(cfg.background, cfg.background_asset_base, !!cfg.entities.heat_pump_power);
+        return configuredSceneUrl(cfg.background, cfg.background_asset_base, cfg);
       }
 
       // Memoize: this is called every dynamic render but only changes when
@@ -2802,7 +3475,7 @@
         : SCENE_IMAGE_MAP.day_clear_idle;
       const legacyFallback = joinAsset(
         cfg.background_asset_base || '/local/community/tesla-style-energy-flow/backgrounds',
-        cfg.entities.heat_pump_power ? heatPumpSceneFile(fallbackFile) : fallbackFile
+        styledSceneFile(cfg, fallbackFile)
       );
       if (legacyFallback) return legacyFallback;
 
@@ -2910,6 +3583,7 @@
         nodes: cfg.scene_node_map || {},
         paths: cfg.scene_path_map || {},
         components: cfg.scene_component_map || {},
+        style: sceneStyleOf(cfg),
         basePaths: cfg.paths || {}
       });
     }
@@ -3063,7 +3737,7 @@
       // Above the unit the text is centred as far as the home guide allows:
       // that guide drops onto the distribution box just left of the unit.
       const homeGuide = profile['load-guide'];
-      const homeGuideX = homeGuide ? homeGuide.x1 + FLOW_LAYOUT_ORIGINS.load.x - origin.x : -Infinity;
+      const homeGuideX = homeGuide ? homeGuide.x1 + sceneLayoutFor(this._config).layoutOrigins.load.x - origin.x : -Infinity;
       const aboveLayout = (above) => {
         const x = shiftToFit(Math.max(0, homeGuideX + 4 + halfWidth));
         const guideX = clamp(x, -HEAT_PUMP_ICON.right + 10, HEAT_PUMP_ICON.right - 10);
@@ -3273,7 +3947,7 @@
     _renderStatic() {
       const cfg = this._config;
       const p = this._initialPathProfile();
-      const initialBackground = configuredSceneUrl(cfg.background, cfg.background_asset_base, !!cfg.entities.heat_pump_power);
+      const initialBackground = configuredSceneUrl(cfg.background, cfg.background_asset_base, cfg);
       const showLabelsClass = cfg.show_labels ? '' : 'hide-labels';
       const titleText = String(cfg.title || '');
       const titleHtml = (cfg.show_header !== false && titleText) ? `<div class="card-title">${titleText}</div>` : '';
@@ -4263,7 +4937,7 @@
           : 'heat_pump_icon_day.png';
       this._setHeatPumpIcon(joinAsset(cfg.background_asset_base, heatPumpIconFile));
       const heatPumpIconEl = this.shadowRoot.querySelector('#heat-pump-icon');
-      if (heatPumpIconEl) heatPumpIconEl.style.display = cfg.show_heat_pump_icon ? '' : 'none';
+      if (heatPumpIconEl) heatPumpIconEl.style.display = heatPumpIconVisible(cfg) ? '' : 'none';
       // Node placement comes from _applySceneNodeOrigins (scene_node_map + defaults).
 
       this._setText('#flow-solar-power', this._formatKW(solarPower));
@@ -4564,7 +5238,7 @@
       ) {
         incoming.language = this._config.language;
       }
-      const nextConfig = deepMerge(DEFAULT_CONFIG, incoming);
+      const nextConfig = deepMerge(defaultConfigFor(incoming), incoming);
       const nextSignature = JSON.stringify(nextConfig);
       if (nextSignature === this._configSignature) return;
       this._config = nextConfig;
@@ -4634,7 +5308,24 @@
       return true;
     }
 
+    // The editor saves every default into the YAML. On a style switch, values
+    // still at the old style's default move to the new style's default.
+    _carryStyleDefaults(next, previous) {
+      const before = defaultConfigFor(previous);
+      const after = defaultConfigFor(next);
+      if (before === after) return;
+      if (next.scene_frame_height === before.scene_frame_height) {
+        next.scene_frame_height = after.scene_frame_height;
+      }
+      const paths = { ...(next.paths || {}) };
+      Object.keys(after.paths).forEach((key) => {
+        if (!paths[key] || paths[key] === before.paths[key]) paths[key] = after.paths[key];
+      });
+      next.paths = paths;
+    }
+
     _applyEditorValue(path, value) {
+      if (path === 'scene_style') value = sceneStyleOf({ scene_style: value });
       if (path === 'language') {
         const normalized = normalizeLanguageCode(value);
         value = (normalized === 'auto' || SUPPORTED_LANGS.includes(normalized)) ? normalized : 'auto';
@@ -4648,7 +5339,8 @@
         cur = cur[k];
       }
       cur[keys[keys.length - 1]] = value;
-      this._config = deepMerge(DEFAULT_CONFIG, next);
+      if (path === 'scene_style') this._carryStyleDefaults(next, this._config);
+      this._config = deepMerge(defaultConfigFor(next), next);
       this._configSignature = JSON.stringify(this._config);
       return path;
     }
@@ -4656,7 +5348,7 @@
     _update(path, value) {
       this._applyEditorValue(path, value);
       this._emitConfig();
-      if (path === 'language') this._render();
+      if (path === 'language' || path === 'scene_style') this._render();
     }
 
     _queueEditorUpdate(path, value) {
@@ -4819,9 +5511,10 @@
     }
 
     _sceneFlowComponentMap() {
+      const layout = sceneLayoutFor(this._config);
       const defaults = this._config.entities.heat_pump_power
-        ? SCENE_COMPONENTS_WITH_HEAT_PUMP
-        : STANDARD_SCENE_FLOW_COMPONENT_MAP;
+        ? layout.componentMapWithHeatPump
+        : layout.componentMap;
       return deepMerge(defaults, this._config.scene_component_map || {});
     }
 
@@ -4908,14 +5601,12 @@
     _positionPreviewBackground(sceneKey) {
       const base = this._config.background_asset_base || '/local/community/tesla-style-energy-flow/backgrounds';
       const builtIn = BUILT_IN_SCENE_FILES.has(sceneKey);
-      const file = (builtIn && this._config.entities.heat_pump_power)
-        ? heatPumpSceneFile(sceneKey)
-        : sceneKey;
+      const file = builtIn ? styledSceneFile(this._config, sceneKey) : sceneKey;
       return joinAsset(base, file);
     }
 
     _positionPreviewHeatPumpIcon(sceneKey) {
-      if (!this._config.entities.heat_pump_power || !this._config.show_heat_pump_icon) return '';
+      if (!this._config.entities.heat_pump_power || !heatPumpIconVisible(this._config)) return '';
       const base = this._config.background_asset_base || '/local/community/tesla-style-energy-flow/backgrounds';
       const file = sceneKey.startsWith('scene_night_') || sceneKey.includes('_rain_')
         ? 'heat_pump_icon_rain.png'
@@ -6504,7 +7195,7 @@
       // Keep shell under fill.
       const ordered = overlays.filter((o) => !this._waterTankOverlayIds().includes(String(o?.id || '')));
       ordered.push(shell, fill);
-      this._config = deepMerge(DEFAULT_CONFIG, { ...this._config, scene_overlays: ordered });
+      this._config = deepMerge(defaultConfigFor(this._config), { ...this._config, scene_overlays: ordered });
       this._configSignature = JSON.stringify(this._config);
       this._emitConfig();
     }
@@ -7501,6 +8192,10 @@
               <input data-path="background_asset_base" value="${cfg.background_asset_base || '/local/community/tesla-style-energy-flow/backgrounds'}">
               <label>${this._t('editor.field_background_dim', 'Background dimming (0–1)')}</label>
               <input type="number" min="0" max="1" step="0.1" data-path="background_dim" value="${clamp(safeNum(cfg.background_dim, 1), 0, 1)}">
+              <label>${this._t('editor.field_scene_style', 'House style')}</label>
+              <select data-path="scene_style">
+                ${SCENE_STYLES.map((style) => `<option value="${style}" ${sceneStyleOf(cfg) === style ? 'selected' : ''}>${this._t(`editor.scene_style_${style}`, style)}</option>`).join('')}
+              </select>
               <div class="row">
                 <label>${this._t('editor.field_dynamic_bg', 'Enable dynamic background')}</label>
                 <input type="checkbox" data-path="dynamic_background" ${cfg.dynamic_background ? 'checked' : ''}>

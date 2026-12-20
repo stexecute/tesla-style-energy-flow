@@ -138,6 +138,11 @@
     <legend>Scene</legend>
     <label class="row"><span>Background</span></label>
     <select id="scene"></select>
+    <label class="row" style="margin-top:10px"><span>House style</span></label>
+    <select id="style">
+      <option value="classic">classic (original house)</option>
+      <option value="photoreal">photoreal (new house)</option>
+    </select>
     <div class="checks" style="margin-top:10px">
       <label><input type="checkbox" id="dynamicBg"> dynamic bg</label>
       <label><input type="checkbox" id="showLabels" checked> labels</label>
@@ -255,6 +260,7 @@ function buildConfig() {
     language: 'en',
     show_header: true,
     show_labels: on('showLabels'),
+    scene_style: $('style').value,
     background: `${ASSET_BASE}/${$('scene').value}`,
     background_asset_base: ASSET_BASE,
     dynamic_background: on('dynamicBg'),

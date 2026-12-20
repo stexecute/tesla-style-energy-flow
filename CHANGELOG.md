@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Added `scene_style` to choose the built-in house: `classic` (the original dark house, default) or `photoreal` (the new sample house with heat pump and rainwater tank). Each style has its own pictures, stock wires, label positions, node positions, and frame height. Dashboards without the option stay on the classic house. The editor has a **House style** dropdown in the Background section
+- The photoreal pictures live in `dist/backgrounds/photoreal/`; the classic pictures and their `*_heat_pump.png` renders are back in `dist/backgrounds/`. For manual installs, copy the complete `dist/backgrounds/` directory, subfolder included
+- One cable per device: solar, grid, battery, home, each car, and the heat pump each have a single wire with its own colour, and the flow reverses on that wire for export and charging. The separate solar-to-grid, solar-to-battery, and grid-to-battery lines are no longer drawn
+- **Edit visually** can now drag the inverter and the points of each wire. Added per-wire colours (`wire_colors`), clickable nodes (`node_actions`), scene overlays with an optional water-tank level (`scene_overlays`), and frame size and matte options (`scene_frame_height`, `scene_pad_top`, `scene_pad_bottom`)
+- The card also registers as `flexit-tesla-style-energy-flow` and `benjamin-energy-flow`
+
 ## 0.3.32 - 2026-10-24
 
 - The EV line stays yellow when the car charges from solar alone; green now requires the battery to contribute. Solar with a small grid contribution and no battery stays yellow instead of turning green (#45)
