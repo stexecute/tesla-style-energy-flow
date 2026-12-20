@@ -106,11 +106,12 @@ const backgrounds = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 for (const scene of sceneFiles) {
   assert.ok(fs.existsSync(path.join(backgrounds, `scene_${scene}.png`)), `${scene} standard asset exists`);
   assert.ok(fs.existsSync(path.join(backgrounds, `scene_${scene}_heat_pump.png`)), `${scene} heat pump asset exists`);
+  assert.ok(fs.existsSync(path.join(backgrounds, 'photoreal', `scene_${scene}.png`)), `${scene} photoreal asset exists`);
 }
 
 const modeCard = new Card();
-modeCard.setConfig({ language: 'en' });
-assert.match(modeCard._defaultBackgroundMap().day_clear_idle, /scene_day_clear_idle\.png$/);
+modeCard.setConfig({ language: 'en', scene_style: 'photoreal' });
+assert.match(modeCard._defaultBackgroundMap().day_clear_idle, /photoreal\/scene_day_clear_idle\.png$/);
 assert.equal(modeCard._sceneFlowPathMap()['scene_day_clear_idle.png']['line-solar-load'],
   'M 392 200 L 426 322');
 // Every derived guide drops vertically and sits centred under its text.
@@ -135,9 +136,9 @@ assert.deepEqual({ ...stdDayIdle['grid-guide'] }, { x1: 20, y1: 0, x2: 20, y2: 1
   'grid guide rises onto the ground cable');
 assert.match(sceneCard.shadowRoot.innerHTML, /id="flow-grid-guide"/, 'grid guide is rendered');
 
-modeCard.setConfig({ language: 'en', entities: { heat_pump_power: 'sensor.heat_pump' } });
+modeCard.setConfig({ language: 'en', scene_style: 'photoreal', entities: { heat_pump_power: 'sensor.heat_pump' } });
 for (const scene of sceneFiles) {
-  assert.match(modeCard._defaultBackgroundMap()[scene], new RegExp(`scene_${scene}_heat_pump\\.png$`));
+  assert.match(modeCard._defaultBackgroundMap()[scene], new RegExp(`photoreal/scene_${scene}\\.png$`));
 }
 assert.equal(modeCard._sceneFlowPathMap()['scene_day_clear_idle.png']['line-solar-load'],
   'M 392 200 L 426 322');
@@ -151,24 +152,24 @@ assert.deepEqual({ ...modeCard._sceneFlowComponentMap()['scene_day_clear_dual_ch
 const dualGuide = modeCard._sceneFlowComponentMap()['scene_day_clear_dual_charging.png']['heat-pump-guide'];
 assert.equal(dualGuide.x1, dualGuide.x2, 'dual heat pump guide drops vertically onto the unit');
 const base = '/local/community/tesla-style-energy-flow/backgrounds';
-modeCard.setConfig({ language: 'en', dynamic_background: false,
+modeCard.setConfig({ language: 'en', scene_style: 'photoreal', dynamic_background: false,
   background: `${base}/scene_night_rain_idle.png`, entities: { heat_pump_power: 'sensor.heat_pump' } });
-assert.equal(modeCard._resolveBackground(false), `${base}/scene_night_rain_idle_heat_pump.png`);
-modeCard.setConfig({ language: 'en', dynamic_background: false,
+assert.equal(modeCard._resolveBackground(false), `${base}/photoreal/scene_night_rain_idle.png`);
+modeCard.setConfig({ language: 'en', scene_style: 'photoreal', dynamic_background: false,
   background: '/local/my-scene.png', entities: { heat_pump_power: 'sensor.heat_pump' } });
 assert.equal(modeCard._resolveBackground(false), '/local/my-scene.png');
-modeCard.setConfig({ language: 'en', background_map: { day_clear_idle: '/local/my-scene.png' },
+modeCard.setConfig({ language: 'en', scene_style: 'photoreal', background_map: { day_clear_idle: '/local/my-scene.png' },
   entities: { heat_pump_power: 'sensor.heat_pump' } });
 modeCard._hass = { states: { 'sun.sun': { state: 'above_horizon' } } };
 assert.equal(modeCard._computeBackground(false, false, 'sunny'), '/local/my-scene.png');
 
 const Editor = elements.get('tesla-style-energy-flow-editor');
 const editor = new Editor();
-editor.setConfig({ language: 'en' });
+editor.setConfig({ language: 'en', scene_style: 'photoreal' });
 assert.ok(!editor._positionEditorGroups('scene_day_clear_idle.png').some((group) => group.node === 'heat-pump'));
 assert.match(editor._positionPreviewBackground('scene_day_clear_idle.png'), /scene_day_clear_idle\.png$/);
 assert.doesNotMatch(editor._positionPreviewSvg('scene_day_clear_idle.png'), /position-preview-heat-pump-icon/);
-editor.setConfig({ language: 'en', entities: { heat_pump_power: 'sensor.heat_pump' } });
+editor.setConfig({ language: 'en', scene_style: 'photoreal', entities: { heat_pump_power: 'sensor.heat_pump' } });
 assert.ok(editor._positionEditorGroups('scene_day_clear_idle.png').some((group) => group.node === 'heat-pump'));
 assert.equal(editor._positionValue('scene_day_clear_idle.png', 'heat-pump-label', 'y'), -72);
 assert.doesNotMatch(editor._positionPreviewSvg('scene_day_clear_idle.png'), /position-preview-heat-pump-icon/,
@@ -182,8 +183,8 @@ assert.deepEqual(hpMove, {
 const hpPreview = editor._positionPreviewGeometry('scene_day_clear_idle.png',
   editor._positionEditorGroups('scene_day_clear_idle.png').find((group) => group.node === 'heat-pump'));
 assert.equal(hpPreview.guideStart.x, hpPreview.guideEnd.x, 'editor preview keeps the heat pump guide vertical');
-assert.match(editor._positionPreviewBackground('scene_day_clear_idle.png'), /scene_day_clear_idle_heat_pump\.png$/);
-editor.setConfig({ language: 'en', show_heat_pump_icon: true, entities: { heat_pump_power: 'sensor.heat_pump' } });
+assert.match(editor._positionPreviewBackground('scene_day_clear_idle.png'), /photoreal\/scene_day_clear_idle\.png$/);
+editor.setConfig({ language: 'en', scene_style: 'photoreal', show_heat_pump_icon: true, entities: { heat_pump_power: 'sensor.heat_pump' } });
 assert.match(editor._positionPreviewSvg('scene_day_clear_idle.png'), /position-preview-heat-pump-icon" href="[^\"]*heat_pump_icon_day\.png" x="425" y="302"/);
 assert.match(editor._positionPreviewSvg('scene_day_rain_idle.png'), /position-preview-heat-pump-icon" href="[^\"]*heat_pump_icon_rain\.png" x="425" y="302"/);
 assert.match(editor._positionPreviewSvg('scene_night_clear_dual_charging.png'), /position-preview-heat-pump-icon" href="[^\"]*heat_pump_icon_rain\.png" x="425" y="302"/);
