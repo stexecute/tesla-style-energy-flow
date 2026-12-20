@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 - 2026-12-20
 
 - Added `scene_style` to choose the built-in house: `classic` (the original dark house, default) or `photoreal` (the new sample house with heat pump and rainwater tank). Each style has its own pictures, stock wires, label positions, node positions, and frame height. Dashboards without the option stay on the classic house. The editor has a **House style** dropdown in the Background section
 - The photoreal pictures live in `dist/backgrounds/photoreal/`; the classic pictures and their `*_heat_pump.png` renders are back in `dist/backgrounds/`. For manual installs, copy the complete `dist/backgrounds/` directory, subfolder included
