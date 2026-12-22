@@ -3,6 +3,8 @@
  */
 (function () {
   const CARD_TYPE = 'tesla-style-energy-flow';
+  // Extra element names so older dashboards keep working.
+  const CARD_ALIASES = Object.freeze(['flexit-tesla-style-energy-flow', 'benjamin-energy-flow']);
   const FLOW_MIN_W = 50;
   const EDITOR_UPDATE_DEBOUNCE_MS = 500;
   const EDITOR_ENTITY_DOMAINS = new Set(['sensor', 'switch', 'binary_sensor', 'device_tracker', 'person', 'input_boolean', 'weather', 'sun']);
@@ -70,6 +72,9 @@
         section_general: 'Generale',
         field_title: 'Titolo',
         field_language: 'Lingua',
+        field_scene_style: 'House pictures',
+        scene_style_classic: 'Original house',
+        scene_style_photoreal: 'Sample house (optional)',
         field_background: 'Background URL',
         field_background_base: 'Background Assets Base (auto)',
         field_background_dim: 'Intensità oscuramento sfondo (0–1)',
@@ -167,6 +172,9 @@
         section_general: 'General',
         field_title: 'Title',
         field_language: 'Language',
+        field_scene_style: 'House pictures',
+        scene_style_classic: 'Original house',
+        scene_style_photoreal: 'Sample house (optional)',
         field_background: 'Background URL',
         field_background_base: 'Background Assets Base (auto)',
         field_background_dim: 'Background dimming (0–1)',
@@ -264,6 +272,9 @@
         section_general: 'General',
         field_title: 'Titulo',
         field_language: 'Idioma',
+        field_scene_style: 'House pictures',
+        scene_style_classic: 'Original house',
+        scene_style_photoreal: 'Sample house (optional)',
         field_background: 'URL de fondo',
         field_background_base: 'Base de assets de fondo (auto)',
         field_background_dim: 'Oscurecimiento del fondo (0–1)',
@@ -361,6 +372,9 @@
         section_general: 'General',
         field_title: 'Titre',
         field_language: 'Langue',
+        field_scene_style: 'House pictures',
+        scene_style_classic: 'Original house',
+        scene_style_photoreal: 'Sample house (optional)',
         field_background: 'URL du fond',
         field_background_base: 'Base assets fond (auto)',
         field_background_dim: 'Assombrissement du fond (0–1)',
@@ -458,6 +472,9 @@
         section_general: 'Allgemein',
         field_title: 'Titel',
         field_language: 'Sprache',
+        field_scene_style: 'House pictures',
+        scene_style_classic: 'Original house',
+        scene_style_photoreal: 'Sample house (optional)',
         field_background: 'Hintergrund URL',
         field_background_base: 'Hintergrund Asset-Basis (auto)',
         field_background_dim: 'Hintergrund abdunkeln (0–1)',
@@ -555,6 +572,9 @@
         section_general: 'Geral',
         field_title: 'Título',
         field_language: 'Idioma',
+        field_scene_style: 'House pictures',
+        scene_style_classic: 'Original house',
+        scene_style_photoreal: 'Sample house (optional)',
         field_background: 'URL do fundo',
         field_background_base: 'Base dos arquivos de fundo (auto)',
         field_background_dim: 'Escurecimento do fundo (0–1)',
@@ -652,6 +672,9 @@
         section_general: 'Geral',
         field_title: 'Título',
         field_language: 'Idioma',
+        field_scene_style: 'House pictures',
+        scene_style_classic: 'Original house',
+        scene_style_photoreal: 'Sample house (optional)',
         field_background: 'URL do fundo',
         field_background_base: 'Base dos ficheiros de fundo (auto)',
         field_background_dim: 'Escurecimento do fundo (0–1)',
@@ -780,9 +803,9 @@
     const trail = FLOW_TRAIL_OPACITIES.map((opacity, index) => {
       const start = -index * 5;
       const reverseOpacity = FLOW_TRAIL_OPACITIES[FLOW_TRAIL_OPACITIES.length - 1 - index];
-      return `<path class="flow-trail" d="${d}" style="--trail-start: ${start}px; --trail-end: ${start - 200}px; --trail-reverse-end: ${start + 200}px; --trail-opacity: ${opacity}; --trail-opacity-reverse: ${reverseOpacity}"></path>`;
+      return `<path class="flow-trail" d="${escapeHtml(d)}" style="--trail-start: ${start}px; --trail-end: ${start - 200}px; --trail-reverse-end: ${start + 200}px; --trail-opacity: ${opacity}; --trail-opacity-reverse: ${reverseOpacity}"></path>`;
     }).join('');
-    return `<path id="${id}" class="flow-line" d="${d}"></path>` +
+    return `<path id="${id}" class="flow-line" d="${escapeHtml(d)}"></path>` +
       `<g class="flow-trail-group" data-flow-path="${id}" aria-hidden="true">${trail}</g>`;
   }
 
@@ -799,6 +822,45 @@
     'line-heat-pump': 'line_heat_pump'
   });
 
+  // Physical wiring only — one geometry per cable. Charge/export/import are
+  // the same wire with flow-reverse; old route duplicates stay in FLOW_PATH_KEYS
+  // for config compat but are hidden from the editor and live card.
+  const WIRING_PATH_IDS = Object.freeze([
+    'line-solar-load',
+    'line-grid-load',
+    'line-battery-load',
+    'line-junction-home-load',
+    'line-wallbox-ev',
+    'line-wallbox-ev2',
+    'line-heat-pump'
+  ]);
+  // Last point is the device end. Point 0 is optional: when hub-linked, it sits
+  // on the inverter; when not, the wire starts at displayed point 1.
+  const WIRING_PATH_DEVICE = Object.freeze({
+    'line-solar-load': 'solar',
+    'line-grid-load': 'grid',
+    'line-battery-load': 'battery',
+    'line-junction-home-load': 'load',
+    'line-wallbox-ev': 'ev',
+    'line-wallbox-ev2': 'ev2',
+    'line-heat-pump': 'heat-pump'
+  });
+  const DEFAULT_WIRE_HUB_LINKS = Object.freeze({
+    'line-solar-load': true,
+    'line-grid-load': true,
+    'line-battery-load': true,
+    'line-junction-home-load': true,
+    'line-heat-pump': true,
+    'line-wallbox-ev': false,
+    'line-wallbox-ev2': false
+  });
+  const HIDDEN_ROUTE_PATH_IDS = Object.freeze([
+    'line-solar-grid',
+    'line-solar-battery',
+    'line-grid-battery'
+  ]);
+  const HIDDEN_ROUTE_PATH_SET = new Set(HIDDEN_ROUTE_PATH_IDS);
+
   // Semantic colours for the editor's "show all flow paths" diagnostic overlay,
   // matching how each line is coloured in the live card.
   const PREVIEW_FLOW_COLOURS = Object.freeze({
@@ -809,11 +871,658 @@
     'line-grid-battery': 'flow-grid',
     'line-battery-load': 'flow-green',
     'line-junction-home-load': 'flow-home',
-    'line-wallbox-ev': 'flow-green',
-    'line-wallbox-ev2': 'flow-green',
+    'line-wallbox-ev': 'flow-vehicle',
+    'line-wallbox-ev2': 'flow-vehicle',
     'line-heat-pump': 'flow-amber'
   });
 
+  const FLOW_PATH_LABELS = Object.freeze({
+    'line-solar-load': 'Solar ↔ Inverter',
+    'line-solar-grid': 'Solar → Grid (legacy)',
+    'line-solar-battery': 'Solar → Battery (legacy)',
+    'line-grid-load': 'Grid ↔ Inverter',
+    'line-grid-battery': 'Grid → Battery (legacy)',
+    'line-battery-load': 'Battery ↔ Inverter',
+    'line-junction-home-load': 'Inverter → Home',
+    'line-wallbox-ev': 'Inverter → Car',
+    'line-wallbox-ev2': 'Inverter → Car 2',
+    'line-heat-pump': 'Inverter → Heat pump'
+  });
+
+  function rebuildPolylineD(points) {
+    if (!points.length) return '';
+    const fmt = (n) => {
+      const v = Number(n);
+      return Number.isInteger(v) ? String(v) : String(Number(v.toFixed(2)));
+    };
+    let d = `M ${fmt(points[0].x)} ${fmt(points[0].y)}`;
+    for (let i = 1; i < points.length; i += 1) {
+      d += ` L ${fmt(points[i].x)} ${fmt(points[i].y)}`;
+    }
+    return d;
+  }
+
+  function clampViewBox(x, y) {
+    return {
+      x: Math.min(600, Math.max(0, Number(x) || 0)),
+      y: Math.min(460, Math.max(0, Number(y) || 0))
+    };
+  }
+
+  // One camera for every shipped scene, so one cable layout fits all of them.
+  // Solar, grid, and battery are stored device → inverter. orientHubFirstProfile
+  // reverses those three so point 0 is the inverter.
+  const HOUSE_FLOW_PATHS = Object.freeze({
+      'line-solar-load': 'M 392 200 L 426 322',
+      'line-solar-grid': 'M 392 200 L 426 322 L 530 362',
+      'line-solar-battery': 'M 392 200 L 426 322 L 390 328',
+      'line-grid-load': 'M 530 362 Q 480 348 426 322',
+      'line-grid-battery': 'M 426 322 L 390 328',
+      'line-battery-load': 'M 390 328 L 426 322',
+      'line-junction-home-load': 'M 426 322 Q 150 -120 100 240',
+      'line-heat-pump': 'M 426 322 L 460 348',
+      'line-wallbox-ev': 'M 426 322 Q 280 360 155 375',
+      'line-wallbox-ev2': 'M 426 322 Q 455 350 470 368'
+  });
+  const SCENE_KEYS = [
+    'scene_day_clear_idle.png',
+    'scene_day_clear_charging.png',
+    'scene_day_clear_dual_charging.png',
+    'scene_day_rain_idle.png',
+    'scene_day_rain_charging.png',
+    'scene_day_rain_dual_charging.png',
+    'scene_night_clear_idle.png',
+    'scene_night_clear_charging.png',
+    'scene_night_clear_dual_charging.png',
+    'scene_night_rain_idle.png',
+    'scene_night_rain_charging.png',
+    'scene_night_rain_dual_charging.png'
+  ];
+  const SCENE_FLOW_PATH_MAP = Object.freeze(Object.fromEntries(
+    [...SCENE_KEYS, 'image2.png', 'image.png'].map((scene) => [scene, HOUSE_FLOW_PATHS])
+  ));
+
+  // Kept so a card without a heat pump still resolves a path profile. The
+  // shipped pictures already include the outdoor unit, so the geometry matches.
+  const ORIGINAL_SCENE_PATH_OVERRIDES = Object.freeze({});
+  const STANDARD_SCENE_FLOW_PATH_MAP = Object.freeze(Object.fromEntries(
+    Object.entries(SCENE_FLOW_PATH_MAP).map(([scene, profile]) => [
+      scene, Object.freeze({ ...profile, ...(ORIGINAL_SCENE_PATH_OVERRIDES[scene] || {}) })
+    ])
+  ));
+
+
+  const DAY_CLEAR_IDLE_COMPONENTS = Object.freeze({
+    'solar-label': Object.freeze({ x: -20, y: -94 }),
+    'solar-power': Object.freeze({ x: -20, y: -72 }),
+    'solar-guide': Object.freeze({ x1: -20, y1: -56, x2: -20, y2: 16 }),
+    'grid-label': Object.freeze({ x: -14, y: 66 }),
+    'grid-power': Object.freeze({ x: -14, y: 88 }),
+    'grid-guide': Object.freeze({ x1: -14, y1: 106, x2: -14, y2: 144 }),
+    'load-label': Object.freeze({ x: -20, y: -125 }),
+    'load-power': Object.freeze({ x: -20, y: -103 }),
+    'load-guide': Object.freeze({ x1: -20, y1: -85, x2: -56, y2: -66 }),
+    'battery-label': Object.freeze({ x: -30, y: 82 }),
+    'battery-power': Object.freeze({ x: -6, y: 104 }),
+    'battery-arrow': Object.freeze({ x: 2, y: 104 }),
+    'battery-pct': Object.freeze({ x: 10, y: 104 }),
+    'battery-status': Object.freeze({ x: 30, y: 98 }),
+    'battery-guide': Object.freeze({ x1: -38, y1: 42, x2: -38, y2: 70 }),
+    'ev-label': Object.freeze({ x: -20, y: -138 }),
+    'ev-power': Object.freeze({ x: -4, y: -110 }),
+    'ev-pct': Object.freeze({ x: -6, y: 6 }),
+    'ev-guide': Object.freeze({ x1: -22, y1: -100, x2: -22, y2: -30 }),
+    'ev2-label': Object.freeze({ x: -8, y: -42 }),
+    'ev2-power': Object.freeze({ x: 10, y: -20 }),
+    'ev2-pct': Object.freeze({ x: 10, y: -2 }),
+    'ev2-guide': Object.freeze({ x1: -10, y1: -30, x2: -10, y2: 0 })
+  });
+
+  const DAY_CLEAR_CHARGING_COMPONENTS = Object.freeze({
+    'solar-label': Object.freeze({ x: 4, y: -76 }),
+    'solar-power': Object.freeze({ x: 18, y: -52 }),
+    'solar-guide': Object.freeze({ x1: 0, y1: -50, x2: 0, y2: 30 }),
+    'grid-label': Object.freeze({ x: 8, y: 94 }),
+    'grid-power': Object.freeze({ x: 28, y: 116 }),
+    'grid-guide': Object.freeze({ x1: 6, y1: 36, x2: 6, y2: 80 }),
+    'load-label': Object.freeze({ x: -20, y: -125 }),
+    'load-power': Object.freeze({ x: -20, y: -103 }),
+    'load-guide': Object.freeze({ x1: -20, y1: -85, x2: -56, y2: -66 }),
+    'battery-label': Object.freeze({ x: -46, y: 100 }),
+    'battery-power': Object.freeze({ x: -34, y: 122 }),
+    'battery-pct': Object.freeze({ x: -14, y: 84 }),
+    'battery-status': Object.freeze({ x: 12, y: 100 }),
+    'battery-guide': Object.freeze({ x1: -44, y1: 52, x2: -44, y2: 80 }),
+    'ev-label': Object.freeze({ x: 2, y: -118 }),
+    'ev-power': Object.freeze({ x: 20, y: -100 }),
+    'ev-pct': Object.freeze({ x: 2, y: -14 }),
+    'ev-guide': Object.freeze({ x1: 0, y1: -98, x2: 0, y2: 4 }),
+    'ev2-label': Object.freeze({ x: -18, y: -84 }),
+    'ev2-power': Object.freeze({ x: 0, y: -60 }),
+    'ev2-pct': Object.freeze({ x: 0, y: -42 }),
+    'ev2-guide': Object.freeze({ x1: -16, y1: -70, x2: -16, y2: -12 })
+  });
+
+  const DAY_CLEAR_DUAL_CHARGING_COMPONENTS = Object.freeze({
+    'solar-label': Object.freeze({ x: 9, y: -77 }),
+    'solar-power': Object.freeze({ x: 10, y: -59 }),
+    'solar-guide': Object.freeze({ x1: 0, y1: -50, x2: 0, y2: 30 }),
+    'grid-label': Object.freeze({ x: 25, y: 100 }),
+    'grid-power': Object.freeze({ x: 28, y: 116 }),
+    'grid-guide': Object.freeze({ x1: 22, y1: 44, x2: 22, y2: 88 }),
+    'load-label': Object.freeze({ x: 30, y: -135 }),
+    'load-power': Object.freeze({ x: 30, y: -112 }),
+    'load-guide': Object.freeze({ x1: 30, y1: -93, x2: -7, y2: -73 }),
+    'battery-label': Object.freeze({ x: 15, y: 102 }),
+    'battery-power': Object.freeze({ x: 14, y: 117 }),
+    'battery-pct': Object.freeze({ x: 28, y: 83 }),
+    'battery-status': Object.freeze({ x: 12, y: 100 }),
+    'battery-guide': Object.freeze({ x1: 10, y1: 60, x2: 10, y2: 88 }),
+    'ev-label': Object.freeze({ x: 14, y: -102 }),
+    'ev-power': Object.freeze({ x: 22, y: -84 }),
+    'ev-pct': Object.freeze({ x: 41, y: -5 }),
+    'ev-guide': Object.freeze({ x1: 0, y1: -98, x2: 0, y2: 4 }),
+    'ev2-label': Object.freeze({ x: -46, y: -101 }),
+    'ev2-power': Object.freeze({ x: -41, y: -85 }),
+    'ev2-pct': Object.freeze({ x: -30, y: -42 }),
+    'ev2-guide': Object.freeze({ x1: -47, y1: -75, x2: -47, y2: -17 })
+  });
+
+  const SCENE_FLOW_COMPONENT_MAP = Object.freeze({
+    'scene_day_clear_idle.png': DAY_CLEAR_IDLE_COMPONENTS,
+    'scene_day_clear_charging.png': DAY_CLEAR_CHARGING_COMPONENTS,
+    'scene_day_clear_dual_charging.png': DAY_CLEAR_DUAL_CHARGING_COMPONENTS,
+    'image2.png': DAY_CLEAR_IDLE_COMPONENTS,
+    'image.png': DAY_CLEAR_CHARGING_COMPONENTS,
+    'scene_day_rain_idle.png': Object.freeze({
+      'solar-label': Object.freeze({ x: -16, y: -112 }),
+      'solar-power': Object.freeze({ x: 0, y: -86 }),
+      'solar-guide': Object.freeze({ x1: -18, y1: -82, x2: -18, y2: -2 }),
+      'grid-label': Object.freeze({ x: 24, y: 80 }),
+      'grid-power': Object.freeze({ x: 42, y: 106 }),
+      'grid-guide': Object.freeze({ x1: 22, y1: 32, x2: 22, y2: 62 }),
+      'load-label': Object.freeze({ x: -32, y: -112 }),
+      'load-power': Object.freeze({ x: -32, y: -91 }),
+      'load-guide': Object.freeze({ x1: -32, y1: -75, x2: -65, y2: -58 }),
+      'battery-label': Object.freeze({ x: -22, y: 88 }),
+      'battery-power': Object.freeze({ x: -10, y: 112 }),
+      'battery-pct': Object.freeze({ x: -12, y: 74 }),
+      'battery-status': Object.freeze({ x: 36, y: 88 }),
+      'battery-guide': Object.freeze({ x1: 0, y1: 12, x2: 0, y2: 42 }),
+      'ev-label': Object.freeze({ x: -26, y: -132 }),
+      'ev-power': Object.freeze({ x: -6, y: -106 }),
+      'ev-pct': Object.freeze({ x: -6, y: -90 }),
+      'ev-guide': Object.freeze({ x1: -26, y1: -94, x2: -26, y2: -22 }),
+      'ev2-label': Object.freeze({ x: -14, y: -84 }),
+      'ev2-power': Object.freeze({ x: 2, y: -62 }),
+      'ev2-pct': Object.freeze({ x: 0, y: -44 }),
+      'ev2-guide': Object.freeze({ x1: -16, y1: -72, x2: -16, y2: -18 })
+    }),
+    'scene_day_rain_charging.png': Object.freeze({
+      'solar-label': Object.freeze({ x: 14, y: -106 }),
+      'solar-power': Object.freeze({ x: 20, y: -86 }),
+      'solar-guide': Object.freeze({ x1: 0, y1: -84, x2: 0, y2: -4 }),
+      'grid-label': Object.freeze({ x: 6, y: 78 }),
+      'grid-power': Object.freeze({ x: 24, y: 98 }),
+      'grid-guide': Object.freeze({ x1: 6, y1: 32, x2: 6, y2: 62 }),
+      'load-label': Object.freeze({ x: 12, y: -159 }),
+      'load-power': Object.freeze({ x: 12, y: -136 }),
+      'load-guide': Object.freeze({ x1: 12, y1: -117, x2: -26, y2: -97 }),
+      'battery-label': Object.freeze({ x: -20, y: 82 }),
+      'battery-power': Object.freeze({ x: -6, y: 106 }),
+      'battery-pct': Object.freeze({ x: 4, y: 36 }),
+      'battery-status': Object.freeze({ x: 40, y: 82 }),
+      'battery-guide': Object.freeze({ x1: -12, y1: 28, x2: -12, y2: 70 }),
+      'ev-label': Object.freeze({ x: -16, y: -142 }),
+      'ev-power': Object.freeze({ x: 0, y: -118 }),
+      'ev-pct': Object.freeze({ x: 14, y: -46 }),
+      'ev-guide': Object.freeze({ x1: -18, y1: -114, x2: -20, y2: -24 }),
+      'ev2-label': Object.freeze({ x: -22, y: -92 }),
+      'ev2-power': Object.freeze({ x: -4, y: -68 }),
+      'ev2-pct': Object.freeze({ x: 0, y: -48 }),
+      'ev2-guide': Object.freeze({ x1: -20, y1: -78, x2: -22, y2: -24 })
+    }),
+    'scene_day_rain_dual_charging.png': Object.freeze({
+      'solar-label': Object.freeze({ x: 14, y: -106 }),
+      'solar-power': Object.freeze({ x: 20, y: -86 }),
+      'solar-guide': Object.freeze({ x1: 0, y1: -84, x2: 0, y2: -4 }),
+      'grid-label': Object.freeze({ x: 6, y: 78 }),
+      'grid-power': Object.freeze({ x: 24, y: 98 }),
+      'grid-guide': Object.freeze({ x1: 6, y1: 32, x2: 6, y2: 62 }),
+      'load-label': Object.freeze({ x: 31, y: -136 }),
+      'load-power': Object.freeze({ x: 31, y: -113 }),
+      'load-guide': Object.freeze({ x1: 31, y1: -94, x2: -7, y2: -74 }),
+      'battery-label': Object.freeze({ x: -14, y: 93 }),
+      'battery-power': Object.freeze({ x: -12, y: 113 }),
+      'battery-pct': Object.freeze({ x: 13, y: 64 }),
+      'battery-status': Object.freeze({ x: 40, y: 82 }),
+      'battery-guide': Object.freeze({ x1: -12, y1: 37, x2: -12, y2: 79 }),
+      'ev-label': Object.freeze({ x: -7, y: -132 }),
+      'ev-power': Object.freeze({ x: 0, y: -118 }),
+      'ev-pct': Object.freeze({ x: 14, y: -46 }),
+      'ev-guide': Object.freeze({ x1: -18, y1: -114, x2: -20, y2: -24 }),
+      'ev2-label': Object.freeze({ x: -22, y: -92 }),
+      'ev2-power': Object.freeze({ x: -4, y: -68 }),
+      'ev2-pct': Object.freeze({ x: 0, y: -48 }),
+      'ev2-guide': Object.freeze({ x1: -20, y1: -78, x2: -22, y2: -24 })
+    }),
+    'scene_night_clear_idle.png': Object.freeze({
+      'solar-label': Object.freeze({ x: 4, y: -110 }),
+      'solar-power': Object.freeze({ x: 20, y: -86 }),
+      'solar-guide': Object.freeze({ x1: 0, y1: -92, x2: 0, y2: -12 }),
+      'grid-label': Object.freeze({ x: 62, y: -14 }),
+      'grid-power': Object.freeze({ x: 62, y: 8 }),
+      'grid-guide': Object.freeze({ x1: 62, y1: 30, x2: 62, y2: 60 }),
+      'load-label': Object.freeze({ x: -20, y: -125 }),
+      'load-power': Object.freeze({ x: -20, y: -103 }),
+      'load-guide': Object.freeze({ x1: -20, y1: -85, x2: -56, y2: -66 }),
+      'battery-label': Object.freeze({ x: -34, y: 96 }),
+      'battery-power': Object.freeze({ x: -18, y: 122 }),
+      'battery-pct': Object.freeze({ x: -12, y: 80 }),
+      'battery-status': Object.freeze({ x: 28, y: 96 }),
+      'battery-guide': Object.freeze({ x1: -38, y1: 54, x2: -38, y2: 84 }),
+      'ev-label': Object.freeze({ x: -22, y: -110 }),
+      'ev-power': Object.freeze({ x: -6, y: -82 }),
+      'ev-pct': Object.freeze({ x: 2, y: -24 }),
+      'ev-guide': Object.freeze({ x1: -18, y1: -72, x2: -18, y2: -6 }),
+      'ev2-label': Object.freeze({ x: -14, y: -76 }),
+      'ev2-power': Object.freeze({ x: 2, y: -54 }),
+      'ev2-pct': Object.freeze({ x: 4, y: -34 }),
+      'ev2-guide': Object.freeze({ x1: -12, y1: -60, x2: -12, y2: -12 })
+    }),
+    'scene_night_clear_charging.png': Object.freeze({
+      'solar-label': Object.freeze({ x: 4, y: -114 }),
+      'solar-power': Object.freeze({ x: 18, y: -88 }),
+      'solar-guide': Object.freeze({ x1: 0, y1: -92, x2: 0, y2: -12 }),
+      'grid-label': Object.freeze({ x: 36, y: 74 }),
+      'grid-power': Object.freeze({ x: 54, y: 100 }),
+      'grid-guide': Object.freeze({ x1: 34, y1: 30, x2: 34, y2: 60 }),
+      'load-label': Object.freeze({ x: 11, y: -151 }),
+      'load-power': Object.freeze({ x: 11, y: -128 }),
+      'load-guide': Object.freeze({ x1: 11, y1: -109, x2: -27, y2: -90 }),
+      'battery-label': Object.freeze({ x: -6, y: 96 }),
+      'battery-power': Object.freeze({ x: 8, y: 118 }),
+      'battery-pct': Object.freeze({ x: 18, y: 70 }),
+      'battery-status': Object.freeze({ x: 54, y: 96 }),
+      'battery-guide': Object.freeze({ x1: -8, y1: 44, x2: -8, y2: 74 }),
+      'ev-label': Object.freeze({ x: 10, y: -110 }),
+      'ev-power': Object.freeze({ x: 26, y: -86 }),
+      'ev-pct': Object.freeze({ x: 32, y: -34 }),
+      'ev-guide': Object.freeze({ x1: 8, y1: -78, x2: 10, y2: -30 }),
+      'ev2-label': Object.freeze({ x: -10, y: -78 }),
+      'ev2-power': Object.freeze({ x: 6, y: -56 }),
+      'ev2-pct': Object.freeze({ x: 8, y: -36 }),
+      'ev2-guide': Object.freeze({ x1: -8, y1: -64, x2: -10, y2: -22 })
+    }),
+    'scene_night_clear_dual_charging.png': Object.freeze({
+      'solar-label': Object.freeze({ x: 4, y: -114 }),
+      'solar-power': Object.freeze({ x: 18, y: -88 }),
+      'solar-guide': Object.freeze({ x1: 0, y1: -92, x2: 0, y2: -12 }),
+      'grid-label': Object.freeze({ x: 23, y: 98 }),
+      'grid-power': Object.freeze({ x: 29, y: 115 }),
+      'grid-guide': Object.freeze({ x1: 24, y1: 60, x2: 24, y2: 90 }),
+      'load-label': Object.freeze({ x: 38, y: -151 }),
+      'load-power': Object.freeze({ x: 38, y: -127 }),
+      'load-guide': Object.freeze({ x1: 38, y1: -107, x2: -2, y2: -86 }),
+      'battery-label': Object.freeze({ x: -6, y: 96 }),
+      'battery-power': Object.freeze({ x: 8, y: 118 }),
+      'battery-pct': Object.freeze({ x: 18, y: 70 }),
+      'battery-status': Object.freeze({ x: 54, y: 96 }),
+      'battery-guide': Object.freeze({ x1: -8, y1: 44, x2: -8, y2: 74 }),
+      'ev-label': Object.freeze({ x: 10, y: -110 }),
+      'ev-power': Object.freeze({ x: 26, y: -86 }),
+      'ev-pct': Object.freeze({ x: 32, y: -34 }),
+      'ev-guide': Object.freeze({ x1: 8, y1: -78, x2: 10, y2: -30 }),
+      'ev2-label': Object.freeze({ x: -10, y: -78 }),
+      'ev2-power': Object.freeze({ x: 6, y: -56 }),
+      'ev2-pct': Object.freeze({ x: 8, y: -36 }),
+      'ev2-guide': Object.freeze({ x1: -8, y1: -64, x2: -10, y2: -22 })
+    }),
+    'scene_night_rain_idle.png': Object.freeze({
+      'solar-label': Object.freeze({ x: 2, y: -100 }),
+      'solar-power': Object.freeze({ x: 20, y: -80 }),
+      'solar-guide': Object.freeze({ x1: 0, y1: -80, x2: 0, y2: 0 }),
+      'grid-label': Object.freeze({ x: 0, y: 76 }),
+      'grid-power': Object.freeze({ x: 20, y: 102 }),
+      'grid-guide': Object.freeze({ x1: 0, y1: 34, x2: 0, y2: 64 }),
+      'load-label': Object.freeze({ x: -28, y: -129 }),
+      'load-power': Object.freeze({ x: -28, y: -109 }),
+      'load-guide': Object.freeze({ x1: -28, y1: -92, x2: -62, y2: -74 }),
+      'battery-label': Object.freeze({ x: -36, y: 98 }),
+      'battery-power': Object.freeze({ x: -20, y: 120 }),
+      'battery-pct': Object.freeze({ x: -12, y: 70 }),
+      'battery-status': Object.freeze({ x: 24, y: 98 }),
+      'battery-guide': Object.freeze({ x1: -38, y1: 48, x2: -38, y2: 78 }),
+      'ev-label': Object.freeze({ x: -12, y: -108 }),
+      'ev-power': Object.freeze({ x: 2, y: -84 }),
+      'ev-pct': Object.freeze({ x: 2, y: -32 }),
+      'ev-guide': Object.freeze({ x1: -20, y1: -78, x2: -20, y2: -48 }),
+      'ev2-label': Object.freeze({ x: -14, y: -76 }),
+      'ev2-power': Object.freeze({ x: 4, y: -54 }),
+      'ev2-pct': Object.freeze({ x: 6, y: -36 }),
+      'ev2-guide': Object.freeze({ x1: -14, y1: -60, x2: -14, y2: -24 })
+    }),
+    'scene_night_rain_charging.png': Object.freeze({
+      'solar-label': Object.freeze({ x: -22, y: -104 }),
+      'solar-power': Object.freeze({ x: -2, y: -82 }),
+      'solar-guide': Object.freeze({ x1: -22, y1: -78, x2: -22, y2: 2 }),
+      'grid-label': Object.freeze({ x: 10, y: 90 }),
+      'grid-power': Object.freeze({ x: 28, y: 112 }),
+      'grid-guide': Object.freeze({ x1: 8, y1: 42, x2: 8, y2: 72 }),
+      'load-label': Object.freeze({ x: -23, y: -121 }),
+      'load-power': Object.freeze({ x: -23, y: -99 }),
+      'load-guide': Object.freeze({ x1: -23, y1: -81, x2: -58, y2: -63 }),
+      'battery-label': Object.freeze({ x: -18, y: 92 }),
+      'battery-power': Object.freeze({ x: -8, y: 114 }),
+      'battery-pct': Object.freeze({ x: -10, y: 74 }),
+      'battery-status': Object.freeze({ x: 42, y: 92 }),
+      'battery-guide': Object.freeze({ x1: -30, y1: 52, x2: -30, y2: 82 }),
+      'ev-label': Object.freeze({ x: -18, y: -110 }),
+      'ev-power': Object.freeze({ x: -2, y: -88 }),
+      'ev-pct': Object.freeze({ x: 2, y: -28 }),
+      'ev-guide': Object.freeze({ x1: -22, y1: -82, x2: -22, y2: -40 }),
+      'ev2-label': Object.freeze({ x: -16, y: -80 }),
+      'ev2-power': Object.freeze({ x: 2, y: -58 }),
+      'ev2-pct': Object.freeze({ x: 4, y: -38 }),
+      'ev2-guide': Object.freeze({ x1: -18, y1: -68, x2: -18, y2: -28 })
+    }),
+    'scene_night_rain_dual_charging.png': Object.freeze({
+      'solar-label': Object.freeze({ x: -16, y: -99 }),
+      'solar-power': Object.freeze({ x: -14, y: -82 }),
+      'solar-guide': Object.freeze({ x1: -22, y1: -78, x2: -22, y2: 2 }),
+      'grid-label': Object.freeze({ x: 0, y: 98 }),
+      'grid-power': Object.freeze({ x: 6, y: 114 }),
+      'grid-guide': Object.freeze({ x1: -15, y1: 58, x2: -15, y2: 88 }),
+      'load-label': Object.freeze({ x: 32, y: -137 }),
+      'load-power': Object.freeze({ x: 32, y: -114 }),
+      'load-guide': Object.freeze({ x1: 32, y1: -95, x2: -6, y2: -75 }),
+      'battery-label': Object.freeze({ x: 2, y: 106 }),
+      'battery-power': Object.freeze({ x: -1, y: 121 }),
+      'battery-pct': Object.freeze({ x: 46, y: 77 }),
+      'battery-status': Object.freeze({ x: 42, y: 92 }),
+      'battery-guide': Object.freeze({ x1: 2, y1: 62, x2: 2, y2: 92 }),
+      'ev-label': Object.freeze({ x: 17, y: -93 }),
+      'ev-power': Object.freeze({ x: 22, y: -75 }),
+      'ev-pct': Object.freeze({ x: 44, y: -15 }),
+      'ev-guide': Object.freeze({ x1: 13, y1: -68, x2: 13, y2: -26 }),
+      'ev2-label': Object.freeze({ x: -13, y: -90 }),
+      'ev2-power': Object.freeze({ x: -8, y: -72 }),
+      'ev2-pct': Object.freeze({ x: 21, y: -28 }),
+      'ev2-guide': Object.freeze({ x1: -18, y1: -68, x2: -18, y2: -28 })
+    })
+  });
+
+  // Legacy scene aliases without anchors keep their original geometry when no
+  // heat pump is configured.
+  const ORIGINAL_SCENE_COMPONENT_OVERRIDES = Object.freeze({
+    "image2.png": Object.freeze({
+      "grid-label": Object.freeze({"x":4,"y":-14}),
+      "grid-power": Object.freeze({"x":4,"y":8}),
+      "grid-guide": Object.freeze({"x1":4,"y1":26,"x2":4,"y2":64}),
+      "load-label": Object.freeze({"x":-32,"y":-64}),
+      "load-power": Object.freeze({"x":-32,"y":-42}),
+      "load-guide": Object.freeze({"x1":-32,"y1":-6,"x2":-32,"y2":68})
+    }),
+    "image.png": Object.freeze({
+      "load-label": Object.freeze({"x":-32,"y":-20}),
+      "load-power": Object.freeze({"x":-12,"y":2}),
+      "load-guide": Object.freeze({"x1":-32,"y1":2,"x2":-32,"y2":66})
+    })
+  });
+  // Where the scene paths meet the artwork, identical in the renders with and
+  // without heat pump:
+  //   home      end of line-junction-home-load (left edge of the distribution
+  //             box, which is the four-pane window block without a heat pump)
+  //   battery   start of line-battery-load (top-right corner of the battery)
+  //   gridCable point on line-grid-load, on the visible ground cable, high
+  //             enough to leave room for a guide and text below it
+  //   ev, ev2   end of line-wallbox-ev / line-wallbox-ev2 (the car's plug)
+  // The guides are derived from these so each one drops vertically onto its
+  // object.
+  // Same camera in every shipped picture. Guides land on the left wall,
+  // the battery cabinet, the ground cable, and the two driveway cars.
+  const HOUSE_ANCHORS = Object.freeze({
+    home: [77, 275],
+    battery: [405, 308],
+    gridCable: [520, 352],
+    ev: [155, 379],
+    ev2: [470, 372]
+  });
+  const SCENE_ANCHORS = Object.freeze(Object.fromEntries(
+    SCENE_KEYS.map((scene) => [scene, HOUSE_ANCHORS])
+  ));
+  // Node group origins from the card markup (translate(...) of each node).
+  const FLOW_LAYOUT_ORIGINS = Object.freeze({
+    load: Object.freeze({ x: 160, y: 250 }),
+    battery: Object.freeze({ x: 392, y: 338 }),
+    grid: Object.freeze({ x: 500, y: 355 }),
+    ev: Object.freeze({ x: 155, y: 375 }),
+    ev2: Object.freeze({ x: 470, y: 368 })
+  });
+  // Vertical rhythm shared by every derived text block.
+  const LAYOUT_LINE_GAP = 22;
+  const LAYOUT_GUIDE_TEXT_GAP = 12;
+
+  const layoutPoint = (x, y) => Object.freeze({ x: Math.round(x), y: Math.round(y) });
+  const layoutSegment = (x1, y1, x2, y2) => Object.freeze({
+    x1: Math.round(x1), y1: Math.round(y1), x2: Math.round(x2), y2: Math.round(y2)
+  });
+  // The dual-charging renders show the house ~8% larger.
+  const anchorScale = (anchors) => (anchors.dual ? 1.08 : 1);
+
+  // Text block above a vertical guide that ends just above the target point.
+  // Coordinates are absolute scene units; `origin` converts them to the node.
+  function textAboveTarget(prefix, origin, x, targetY, guideLength) {
+    const guideBottom = targetY - origin.y;
+    const guideTop = guideBottom - guideLength;
+    const powerY = guideTop - LAYOUT_GUIDE_TEXT_GAP;
+    const localX = x - origin.x;
+    return {
+      [`${prefix}-label`]: layoutPoint(localX, powerY - LAYOUT_LINE_GAP),
+      [`${prefix}-power`]: layoutPoint(localX, powerY),
+      [`${prefix}-guide`]: layoutSegment(localX, guideTop, localX, guideBottom)
+    };
+  }
+
+  // Battery: text below the battery, guide centred on it and reaching up into
+  // its lower face.
+  function batteryAnchoredComponents(anchors) {
+    const s = anchorScale(anchors);
+    const o = FLOW_LAYOUT_ORIGINS;
+    const battX = anchors.battery[0] - 13 * s - o.battery.x;
+    const battBottom = anchors.battery[1] + 54 * s - o.battery.y;
+    return {
+      'battery-label': layoutPoint(battX, battBottom + 20),
+      'battery-power': layoutPoint(battX - 8, battBottom + 38),
+      'battery-guide': layoutSegment(battX, battBottom - 14, battX, battBottom + 6)
+    };
+  }
+
+  // Grid: text below the ground cable, guide rising vertically onto it.
+  function gridAnchoredComponents(anchors) {
+    const o = FLOW_LAYOUT_ORIGINS;
+    const x = anchors.gridCable[0] - o.grid.x;
+    const y = anchors.gridCable[1] - o.grid.y;
+    return {
+      'grid-label': layoutPoint(x, y + 34),
+      'grid-power': layoutPoint(x, y + 34 + LAYOUT_LINE_GAP - 4),
+      'grid-guide': layoutSegment(x, y + 3, x, y + 22)
+    };
+  }
+
+  // Top of the gable window in the heat-pump night renders where it is lit and
+  // reaches under EV 1's value row.
+  const HEAT_PUMP_LIT_WINDOW_TOP = Object.freeze({
+    'scene_night_clear_charging.png': 194,
+    'scene_night_clear_dual_charging.png': 192,
+    'scene_night_rain_dual_charging.png': 192
+  });
+
+  // The two cars sit on opposite sides of the driveway, so each label hangs
+  // above its own car instead of stacking on the left.
+  function evAnchoredComponents(anchors) {
+    const o = FLOW_LAYOUT_ORIGINS;
+    return {
+      ...textAboveTarget('ev', o.ev, anchors.ev[0], anchors.ev[1] - 4, 48),
+      ...textAboveTarget('ev2', o.ev2, anchors.ev2[0], anchors.ev2[1] - 4, 48)
+    };
+  }
+
+  // Home: vertical guide down onto the centre of the four-pane window block
+  // (scenes without heat pump) or onto the distribution box (heat-pump scenes).
+  function homeAnchoredComponents(anchors, heatPump) {
+    const s = anchorScale(anchors);
+    const x = anchors.home[0] + (heatPump ? 10 : 23) * s;
+    const top = anchors.home[1] - (heatPump ? 13 : 33) * s;
+    return textAboveTarget('load', FLOW_LAYOUT_ORIGINS.load, x, top - 2, heatPump ? 64 : 44);
+  }
+
+  // Solar text sits a little lower than the hand-placed originals, closer to
+  // the roof; the guide keeps its end on the panels.
+  const SOLAR_TEXT_DROP = 20;
+  function loweredSolarComponents(profile) {
+    const label = profile['solar-label'];
+    const power = profile['solar-power'];
+    const guide = profile['solar-guide'];
+    if (!label || !power || !guide) return {};
+    const topAttr = guide.y1 <= guide.y2 ? 'y1' : 'y2';
+    return {
+      'solar-label': layoutPoint(label.x, label.y + SOLAR_TEXT_DROP),
+      'solar-power': layoutPoint(power.x, power.y + SOLAR_TEXT_DROP),
+      'solar-guide': Object.freeze({ ...guide, [topAttr]: guide[topAttr] + SOLAR_TEXT_DROP })
+    };
+  }
+
+  const HOUSE_SOLAR_COMPONENTS = Object.freeze({
+    'solar-label': Object.freeze({ x: 0, y: -104 }),
+    'solar-power': Object.freeze({ x: 0, y: -82 }),
+    'solar-guide': Object.freeze({ x1: 0, y1: -70, x2: 0, y2: -8 })
+  });
+
+  function sceneAnchoredComponents(scene, heatPump, profile) {
+    const anchors = SCENE_ANCHORS[scene];
+    if (!anchors) return {};
+    return {
+      ...HOUSE_SOLAR_COMPONENTS,
+      ...batteryAnchoredComponents(anchors),
+      ...gridAnchoredComponents(anchors),
+      ...evAnchoredComponents(anchors),
+      ...homeAnchoredComponents(anchors, heatPump)
+    };
+  }
+
+  const STANDARD_SCENE_FLOW_COMPONENT_MAP = Object.freeze(Object.fromEntries(
+    Object.entries(SCENE_FLOW_COMPONENT_MAP).map(([scene, profile]) => [
+      scene, Object.freeze({
+        ...profile,
+        ...(ORIGINAL_SCENE_COMPONENT_OVERRIDES[scene] || {}),
+        ...sceneAnchoredComponents(scene, false, profile)
+      })
+    ])
+  ));
+
+  // Heat pump artwork box relative to its node origin (see #heat-pump-icon).
+  const HEAT_PUMP_ICON = Object.freeze({ right: 35, top: -54 });
+  // The label sits beside the unit on the open ground. Above the unit it would
+  // cross the high-contrast roof eave in most renders.
+  // Label sits on the wall just above the outdoor unit.
+  const HEAT_PUMP_COMPONENTS = Object.freeze({
+    'heat-pump-label': Object.freeze({ x: 8, y: -72 }),
+    'heat-pump-power': Object.freeze({ x: 8, y: -52 }),
+    'heat-pump-guide': Object.freeze({ x1: 8, y1: -42, x2: 8, y2: -16 })
+  });
+  // The dual-charging frames leave too little room right of the unit, so the
+  // text sits above it with a vertical guide. It is nudged right at runtime
+  // just far enough to clear the home guide dropping onto the distribution
+  // box on the unit's left (see _fitHeatPumpTextToViewBox).
+  const HEAT_PUMP_SCENE_COMPONENT_OVERRIDES = Object.freeze({});
+
+  const SCENE_COMPONENTS_WITH_HEAT_PUMP = Object.freeze(Object.fromEntries(
+    Object.entries(SCENE_FLOW_COMPONENT_MAP).map(([scene, components]) => [
+      scene, Object.freeze({
+        ...components,
+        ...sceneAnchoredComponents(scene, true, components),
+        ...HEAT_PUMP_COMPONENTS,
+        ...(HEAT_PUMP_SCENE_COMPONENT_OVERRIDES[scene] || {})
+      })
+    ])
+  ));
+
+  const POSITION_EDITOR_SCENES = Object.freeze(
+    Object.keys(SCENE_COMPONENTS_WITH_HEAT_PUMP)
+      .filter((key) => key.startsWith('scene_'))
+      .map((key) => Object.freeze({
+        key,
+        label: key.replace(/^scene_/, '').replace(/\.png$/, '').replace(/_/g, ' ')
+      }))
+  );
+
+  const POSITION_EDITOR_GROUPS = Object.freeze([
+    Object.freeze({ title: 'Solar', node: 'solar', label: 'solar-label', power: 'solar-power', guide: 'solar-guide' }),
+    Object.freeze({ title: 'Grid', node: 'grid', label: 'grid-label', power: 'grid-power', guide: 'grid-guide' }),
+    Object.freeze({ title: 'Home', node: 'load', label: 'load-label', power: 'load-power', guide: 'load-guide' }),
+    Object.freeze({
+      title: 'Battery', node: 'battery', label: 'battery-label', power: 'battery-power',
+      guide: 'battery-guide', arrow: 'battery-arrow', pct: 'battery-pct'
+    }),
+    Object.freeze({
+      title: 'EV 1', node: 'ev', label: 'ev-label', power: 'ev-power',
+      guide: 'ev-guide', arrow: 'ev-arrow', pct: 'ev-pct', scene: 'charging'
+    }),
+    Object.freeze({
+      title: 'EV 2', node: 'ev2', label: 'ev2-label', power: 'ev2-power',
+      guide: 'ev2-guide', arrow: 'ev2-arrow', pct: 'ev2-pct', scene: 'dual_charging'
+    }),
+    Object.freeze({ title: 'Heat Pump', node: 'heat-pump', label: 'heat-pump-label', power: 'heat-pump-power', guide: 'heat-pump-guide' })
+  ]);
+
+  // Nodes whose label and value the card centres on the guide's x1
+  // (see GUIDE_ALIGNED_TEXT_PAIRS).
+  const POSITION_EDITOR_ALIGNED_NODES = new Set(['solar', 'grid', 'load', 'ev', 'ev2']);
+
+  const POSITION_EDITOR_GROUP_I18N_KEYS = Object.freeze({
+    solar: 'card.node.solar',
+    grid: 'card.node.grid',
+    load: 'card.node.home',
+    battery: 'card.node.battery',
+    ev: 'card.node.ev',
+    ev2: 'card.node.ev',
+    'heat-pump': 'card.node.heat_pump'
+  });
+
+  const POSITION_EDITOR_NODE_ORIGINS = Object.freeze({
+    solar: Object.freeze({ x: 392, y: 200 }),
+    grid: Object.freeze({ x: 500, y: 355 }),
+    load: Object.freeze({ x: 160, y: 250 }),
+    battery: Object.freeze({ x: 392, y: 338 }),
+    ev: Object.freeze({ x: 155, y: 375 }),
+    ev2: Object.freeze({ x: 470, y: 368 }),
+    'heat-pump': Object.freeze({ x: 460, y: 356 }),
+    inverter: Object.freeze({ x: 426, y: 322 })
+  });
+
+  // Every shipped scene uses the same camera, so the unit stays put.
+  const HEAT_PUMP_DEFAULT_ORIGIN = POSITION_EDITOR_NODE_ORIGINS['heat-pump'];
+  const HEAT_PUMP_SCENE_ORIGINS = Object.freeze({});
+
+  function heatPumpOrigin(sceneKey, config) {
+    const layout = config ? layoutFor(config) : null;
+    if (layout) return layout.heatPumpSceneOrigins[sceneKey] || layout.heatPumpDefaultOrigin;
+    return HEAT_PUMP_SCENE_ORIGINS[sceneKey] || HEAT_PUMP_DEFAULT_ORIGIN;
+  }
+
+  const PHOTOREAL_LAYOUT = Object.freeze({
+    sceneFlowPathMap: SCENE_FLOW_PATH_MAP,
+    standardSceneFlowPathMap: STANDARD_SCENE_FLOW_PATH_MAP,
+    sceneFlowComponentMap: SCENE_COMPONENTS_WITH_HEAT_PUMP,
+    standardSceneFlowComponentMap: STANDARD_SCENE_FLOW_COMPONENT_MAP,
+    nodeOrigins: POSITION_EDITOR_NODE_ORIGINS,
+    layoutOrigins: FLOW_LAYOUT_ORIGINS,
+    heatPumpSceneOrigins: HEAT_PUMP_SCENE_ORIGINS,
+    heatPumpDefaultOrigin: HEAT_PUMP_DEFAULT_ORIGIN
+  });
+
+  const CLASSIC_LAYOUT = (() => {
   const DAY_CLEAR_IDLE_PATHS = Object.freeze({
       'line-solar-load': 'M 346 287 Q 349 289 351 295 L 352 338',
       'line-solar-grid': 'M 346 287 Q 349 289 351 295 L 352 378 L 436 404',
@@ -1623,6 +2332,311 @@
   function heatPumpOrigin(sceneKey) {
     return HEAT_PUMP_SCENE_ORIGINS[sceneKey] || HEAT_PUMP_DEFAULT_ORIGIN;
   }
+    return {
+      sceneFlowPathMap: SCENE_FLOW_PATH_MAP,
+      standardSceneFlowPathMap: STANDARD_SCENE_FLOW_PATH_MAP,
+      sceneFlowComponentMap: SCENE_COMPONENTS_WITH_HEAT_PUMP,
+      standardSceneFlowComponentMap: STANDARD_SCENE_FLOW_COMPONENT_MAP,
+      nodeOrigins: POSITION_EDITOR_NODE_ORIGINS,
+      layoutOrigins: FLOW_LAYOUT_ORIGINS,
+      heatPumpSceneOrigins: HEAT_PUMP_SCENE_ORIGINS,
+      heatPumpDefaultOrigin: HEAT_PUMP_DEFAULT_ORIGIN
+    };
+  })();
+
+
+  const NODE_GROUP_IDS = Object.freeze({
+    solar: 'solar-node-group',
+    grid: 'grid-node-group',
+    load: 'load-node-group',
+    battery: 'battery-node-group',
+    ev: 'ev-node-group',
+    ev2: 'ev2-node-group',
+    'heat-pump': 'heat-pump-node-group',
+    inverter: 'inverter-node-group'
+  });
+
+  function backgroundPreserveAspectRatio(fit) {
+    return String(fit || 'meet').toLowerCase() === 'slice'
+      ? 'xMidYMid slice'
+      : 'xMidYMid meet';
+  }
+
+  function sceneMapFallbackKeys(sceneKey) {
+    const key = String(sceneKey || '');
+    const pngKey = key.replace(/\.jpe?g$/i, '.png');
+    const jpgKey = key.replace(/\.png$/i, '.jpg');
+    return [key, pngKey, jpgKey, '*', 'default'].filter((value, index, all) => value && all.indexOf(value) === index);
+  }
+
+  function resolveSceneMapEntry(map, sceneKey) {
+    if (!map || typeof map !== 'object') return null;
+    for (const key of sceneMapFallbackKeys(sceneKey)) {
+      if (map[key] && typeof map[key] === 'object') return map[key];
+    }
+    return null;
+  }
+
+  function resolveSceneComponentProfile(map, sceneKey) {
+    const src = map || {};
+    const pngKey = String(sceneKey || '').replace(/\.jpe?g$/i, '.png');
+    // Shared "*" must win last so charging/night scenes don't keep stale offsets.
+    return {
+      ...(src['scene_day_clear_idle.png'] || {}),
+      ...(src[pngKey] || {}),
+      ...(src[sceneKey] || {}),
+      ...(src['*'] || src.default || {})
+    };
+  }
+
+  function resolveNodeOrigin(config, nodeKey, sceneKey) {
+    const map = (config && config.scene_node_map) || {};
+    for (const key of sceneMapFallbackKeys(sceneKey)) {
+      const scene = map[key];
+      const override = scene && scene[nodeKey];
+      const ox = override ? parseFloat(override.x) : NaN;
+      const oy = override ? parseFloat(override.y) : NaN;
+      if (override && Number.isFinite(ox) && Number.isFinite(oy)) {
+        return { x: ox, y: oy };
+      }
+    }
+    if (nodeKey === 'heat-pump') return heatPumpOrigin(sceneKey, config);
+    const origins = layoutFor(config).nodeOrigins;
+    return origins[nodeKey] || POSITION_EDITOR_NODE_ORIGINS[nodeKey] || Object.freeze({ x: 0, y: 0 });
+  }
+
+  function resolveScenePathProfile(config, sceneKey) {
+    const cfg = config || {};
+    const configProfile = profileFromConfigPaths(cfg.paths);
+    const layout = layoutFor(cfg);
+    const defaults = cfg.entities && cfg.entities.heat_pump_power
+      ? layout.sceneFlowPathMap
+      : layout.standardSceneFlowPathMap;
+    const userMap = cfg.scene_path_map || {};
+    const pngKey = String(sceneKey || '').replace(/\.jpe?g$/i, '.png');
+    const shared = userMap['*'] || userMap.default || {};
+    const hasUserLayout = Object.keys(shared).length > 0
+      || Object.keys(userMap[pngKey] || {}).length > 0
+      || Object.keys(userMap[sceneKey] || {}).length > 0;
+    const sceneDefaults = defaults[pngKey] || defaults[sceneKey] || {};
+    // Original cards let the scene profile win over the fallback `paths:`
+    // block. Heat-pump scenes differ from those fallbacks, so the scene
+    // geometry has to stay on top.
+    if (resolveSceneStyle(cfg) !== 'photoreal') {
+      const sceneProfile = {
+        ...sceneDefaults,
+        ...shared,
+        ...(userMap[pngKey] || {}),
+        ...(userMap[sceneKey] || {})
+      };
+      return Object.keys(sceneProfile).length
+        ? { ...configProfile, ...sceneProfile }
+        : configProfile;
+    }
+    // Sample-house wires come from the scene profile. A leftover original-house
+    // fallback must not cover them. A path the user actually changed still wins.
+    const customProfile = {};
+    Object.entries(configProfile).forEach(([pathId, d]) => {
+      const configKey = FLOW_PATH_KEYS[pathId];
+      if (d !== DEFAULT_CONFIG.paths[configKey] && d !== PHOTOREAL_STOCK_PATHS[configKey]) {
+        customProfile[pathId] = d;
+      }
+    });
+    const profile = {
+      ...((!hasUserLayout && sceneDefaults) || {}),
+      ...customProfile,
+      ...shared,
+      ...(userMap[pngKey] || {}),
+      ...(userMap[sceneKey] || {})
+    };
+    return orientHubFirstProfile(profile);
+  }
+
+  // Stock solar/grid/battery paths were drawn device → junction. The card and
+  // the visual editor treat point 0 as the inverter and the last point as the
+  // device, so those three stock strings are reversed. A saved custom path is
+  // left as the user drew it.
+  const HUB_FIRST_PATH_IDS = new Set(['line-solar-load', 'line-grid-load', 'line-battery-load']);
+  let stockDeviceFirstPaths = null;
+
+  function stockDeviceFirstPathSet() {
+    if (stockDeviceFirstPaths) return stockDeviceFirstPaths;
+    const set = new Set();
+    const add = (profile) => {
+      if (!profile) return;
+      HUB_FIRST_PATH_IDS.forEach((id) => {
+        if (typeof profile[id] === 'string') set.add(`${id}\n${profile[id]}`);
+      });
+    };
+    Object.values(SCENE_FLOW_PATH_MAP).forEach(add);
+    Object.values(STANDARD_SCENE_FLOW_PATH_MAP).forEach(add);
+    Object.values(ORIGINAL_SCENE_PATH_OVERRIDES).forEach(add);
+    add({
+      'line-solar-load': DEFAULT_CONFIG.paths.line_solar_load,
+      'line-grid-load': DEFAULT_CONFIG.paths.line_grid_load,
+      'line-battery-load': DEFAULT_CONFIG.paths.line_battery_load
+    });
+    stockDeviceFirstPaths = set;
+    return set;
+  }
+
+  function fmtPathNum(n) {
+    const v = Number(n);
+    return Number.isInteger(v) ? String(v) : String(Number(v.toFixed(2)));
+  }
+
+  function reverseSvgPath(d) {
+    const { tokens } = parsePathHandles(d);
+    const segs = [];
+    let cx = 0;
+    let cy = 0;
+    let i = 0;
+    while (i < tokens.length) {
+      if (tokens[i].type !== 'cmd') {
+        i += 1;
+        continue;
+      }
+      const cmd = tokens[i].value.toUpperCase();
+      i += 1;
+      const nums = [];
+      while (tokens[i]?.type === 'num') {
+        nums.push(tokens[i].value);
+        i += 1;
+      }
+      if (cmd === 'M' || cmd === 'L') {
+        for (let k = 0; k + 1 < nums.length; k += 2) {
+          const x = nums[k];
+          const y = nums[k + 1];
+          segs.push({ cmd: segs.length ? 'L' : 'M', x, y });
+          cx = x;
+          cy = y;
+        }
+      } else if (cmd === 'Q') {
+        for (let k = 0; k + 3 < nums.length; k += 4) {
+          const cpx = nums[k];
+          const cpy = nums[k + 1];
+          const x = nums[k + 2];
+          const y = nums[k + 3];
+          segs.push({ cmd: 'Q', cpx, cpy, x, y, x0: cx, y0: cy });
+          cx = x;
+          cy = y;
+        }
+      } else {
+        return d;
+      }
+    }
+    if (segs.length < 2) return d;
+    const last = segs[segs.length - 1];
+    let out = `M ${fmtPathNum(last.x)} ${fmtPathNum(last.y)}`;
+    for (let s = segs.length - 1; s >= 1; s -= 1) {
+      const seg = segs[s];
+      if (seg.cmd === 'Q') {
+        out += ` Q ${fmtPathNum(seg.cpx)} ${fmtPathNum(seg.cpy)} ${fmtPathNum(seg.x0)} ${fmtPathNum(seg.y0)}`;
+      } else {
+        const prev = segs[s - 1];
+        out += ` L ${fmtPathNum(prev.x)} ${fmtPathNum(prev.y)}`;
+      }
+    }
+    return out;
+  }
+
+  function orientHubFirstProfile(profile) {
+    const stock = stockDeviceFirstPathSet();
+    const out = { ...(profile || {}) };
+    HUB_FIRST_PATH_IDS.forEach((id) => {
+      const d = out[id];
+      if (typeof d === 'string' && stock.has(`${id}\n${d}`)) out[id] = reverseSvgPath(d);
+    });
+    return out;
+  }
+
+  function pathsConfigFromSceneMap(scenePathMap) {
+    const shared = (scenePathMap && (scenePathMap['*'] || scenePathMap.default)) || {};
+    const out = {};
+    Object.entries(FLOW_PATH_KEYS).forEach(([pathId, configKey]) => {
+      const d = shared[pathId];
+      if (typeof d === 'string' && d.trim()) out[configKey] = d;
+    });
+    return out;
+  }
+
+  // Absolute M/L/Q path point handles for the visual path editor.
+  function parsePathHandles(d) {
+    const source = String(d || '');
+    const tokens = [];
+    const re = /([MmLlHhVvCcSsQqTtAaZz])|([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/g;
+    let match;
+    while ((match = re.exec(source))) {
+      if (match[1]) tokens.push({ type: 'cmd', value: match[1] });
+      else tokens.push({ type: 'num', value: parseFloat(match[2]) });
+    }
+    const handles = [];
+    let i = 0;
+    while (i < tokens.length) {
+      const token = tokens[i];
+      if (token.type !== 'cmd') {
+        i += 1;
+        continue;
+      }
+      const cmd = token.value.toUpperCase();
+      i += 1;
+      if (cmd === 'Z') continue;
+      const takePoint = () => {
+        if (tokens[i]?.type !== 'num' || tokens[i + 1]?.type !== 'num') return null;
+        const handle = { xIndex: i, yIndex: i + 1, x: tokens[i].value, y: tokens[i + 1].value };
+        i += 2;
+        return handle;
+      };
+      if (cmd === 'M' || cmd === 'L' || cmd === 'T') {
+        const point = takePoint();
+        if (point) handles.push(point);
+        while (tokens[i]?.type === 'num' && tokens[i + 1]?.type === 'num') {
+          const extra = takePoint();
+          if (extra) handles.push(extra);
+          else break;
+        }
+      } else if (cmd === 'Q' || cmd === 'S') {
+        const c1 = takePoint();
+        const end = takePoint();
+        if (c1) handles.push(c1);
+        if (end) handles.push(end);
+        while (tokens[i]?.type === 'num' && tokens[i + 1]?.type === 'num') {
+          const nextC = takePoint();
+          const nextEnd = takePoint();
+          if (nextC) handles.push(nextC);
+          if (nextEnd) handles.push(nextEnd);
+          else break;
+        }
+      } else if (cmd === 'C') {
+        const c1 = takePoint();
+        const c2 = takePoint();
+        const end = takePoint();
+        if (c1) handles.push(c1);
+        if (c2) handles.push(c2);
+        if (end) handles.push(end);
+      } else if (cmd === 'H' || cmd === 'V') {
+        // Skip single-axis commands — not used by stock paths.
+        while (tokens[i]?.type === 'num') i += 1;
+      } else if (cmd === 'A') {
+        while (tokens[i]?.type === 'num') i += 1;
+      }
+    }
+    return { tokens, handles };
+  }
+
+  function serializePathTokens(tokens) {
+    let out = '';
+    tokens.forEach((token) => {
+      if (token.type === 'cmd') {
+        out += (out ? ' ' : '') + token.value;
+      } else {
+        const n = Number(token.value);
+        out += ' ' + (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/\.?0+$/, ''));
+      }
+    });
+    return out.trim();
+  }
+
 
   const FLOW_COMPONENT_BINDINGS = Object.freeze({
     'solar-label': Object.freeze({ id: 'flow-solar-label', attrs: Object.freeze(['x', 'y']) }),
@@ -1663,6 +2677,97 @@
     'heat-pump-guide': Object.freeze({ id: 'flow-heat-pump-guide', attrs: Object.freeze(['x1', 'y1', 'x2', 'y2']) })
   });
 
+  // Tesla app hues. Each wire keeps its own colour; edit them in the card config.
+  const DEFAULT_WIRE_COLORS = Object.freeze({
+    home: '#3d6bf6',
+    battery: '#2ebe4a',
+    solar: '#f6c445',
+    vehicle: '#e10600',
+    grid: '#a3a3a3',
+    heat_pump: '#fb923c'
+  });
+
+  function escapeHtml(value) {
+    return String(value ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function safePreserveAspectRatio(value) {
+    const raw = String(value || 'none').trim();
+    if (/^(none|(?:xMin|xMid|xMax)(?:YMin|YMid|YMax))(?: meet| slice)?$/.test(raw)) return raw;
+    return 'none';
+  }
+
+  const TANK_OVERLAY_BASE = '/local/community/tesla-style-energy-flow/overlays';
+
+  function cssHexColor(value, fallback) {
+    const raw = String(value || '').trim();
+    const match = raw.match(/^#([0-9a-fA-F]{6})$/);
+    if (match) return `#${match[1].toLowerCase()}`;
+    const short = raw.match(/^#([0-9a-fA-F]{3})$/);
+    if (short) {
+      const h = short[1];
+      return `#${h[0]}${h[0]}${h[1]}${h[1]}${h[2]}${h[2]}`.toLowerCase();
+    }
+    return fallback;
+  }
+
+  function layoutExtrasEnabled(config) {
+    return !!(config && config.layout_extras === true);
+  }
+
+  const LAYOUT_EXTRA_KEYS = Object.freeze([
+    'scene_frame_width',
+    'scene_frame_height',
+    'scene_pad_top',
+    'scene_pad_bottom',
+    'scene_matte_color',
+    'wire_colors',
+    'node_actions',
+    'scene_overlays',
+    'show_heat_pump_icon',
+    'inactive_label_opacity'
+  ]);
+
+  function isLayoutExtraPath(path) {
+    const root = String(path || '').split('.')[0];
+    return root === 'layout_extras' || LAYOUT_EXTRA_KEYS.includes(root);
+  }
+
+  function stripIgnoredLayoutExtras(config, keepPath) {
+    const keepRoot = String(keepPath || '').split('.')[0];
+    LAYOUT_EXTRA_KEYS.forEach((key) => {
+      if (key && key === keepRoot) return;
+      delete config[key];
+    });
+    return config;
+  }
+
+  function resolveWireColors(config) {
+    const src = layoutExtrasEnabled(config) ? ((config && config.wire_colors) || {}) : {};
+    const out = {};
+    Object.keys(DEFAULT_WIRE_COLORS).forEach((key) => {
+      out[key] = cssHexColor(src[key], DEFAULT_WIRE_COLORS[key]);
+    });
+    return out;
+  }
+
+  function wireColorVars(config) {
+    const c = resolveWireColors(config);
+    return [
+      `--wire-home:${c.home}`,
+      `--wire-battery:${c.battery}`,
+      `--wire-solar:${c.solar}`,
+      `--wire-vehicle:${c.vehicle}`,
+      `--wire-grid:${c.grid}`,
+      `--wire-heat:${c.heat_pump}`
+    ].join(';');
+  }
+
   const DEFAULT_CONFIG = Object.freeze({
     type: `custom:${CARD_TYPE}`,
     title: 'Tesla Style Energy Flow',
@@ -1671,12 +2776,30 @@
     dynamic_background: true,
     background_dim: 1,
     background_asset_base: '/local/community/tesla-style-energy-flow/backgrounds',
+    scene_style: 'classic',
     show_header: true,
     show_labels: true,
     power_unit_mode: 'auto',
     font_scale: 1,
+    // Opacity for idle/offline node name + kW (0 = invisible, 1 = full).
+    inactive_label_opacity: 0.62,
     ev_hide_when_idle: false,
     scene_scale: 1,
+    // Signed matte/crop in design units (−150…180):
+    //   >0 = solid matte band (picture+labels scale into what's left)
+    //   <0 = crop into the picture (cut sky/ground)
+    // The shipped pictures are 4:3. Pads stay at 0 so the whole house is visible.
+    scene_pad_top: 0,
+    scene_pad_bottom: 0,
+    // Solid colour for positive matte (empty = card background / dark grey).
+    scene_matte_color: '#1c1c1c',
+    wire_colors: DEFAULT_WIRE_COLORS,
+    // Outer card / viewBox size. Content layout stays 600×460; this sets the
+    // window aspect. Match your photo (e.g. 1536×1024 → height ≈ 400).
+    scene_frame_width: 600,
+    scene_frame_height: 460,
+    // Kept for older configs; ignored (full picture is always shown).
+    background_fit: 'meet',
     grid_invert: false,
     battery_invert: false,
     // Set to true when the load_power sensor already INCLUDES the EV's
@@ -1690,8 +2813,13 @@
     // When EV 2 is the only active vehicle, keep it at its dual-scene
     // position instead of moving it onto the EV 1 spot of the single scene.
     ev2_keep_position: false,
+    // Opt-in: keep each configured car's label and battery percent visible
+    // when that car is away. Off, the current hide rules stay unchanged.
+    ev_show_when_away: false,
     // Same idea as ev_in_load, but for a heat pump on the main circuit.
     heat_pump_in_load: false,
+    // Photoreal pictures already include the outdoor unit. Classic pictures
+    // still draw the sprite unless this is set false.
     // Tesla-style EWMA smoothing on solar / grid / battery / load values to
     // tame the visual jumpiness caused by clouds, EV regulation, etc.
     // 0 = off (raw live values). Typical: 10. Range: 0–60 seconds.
@@ -1701,6 +2829,7 @@
     ev_label: '',
     ev2_label: '',
     heat_pump_label: '',
+    battery_label: '',
     roof_a_label: 'ARRAY A',
     roof_b_label: 'ARRAY B',
     ev_min_w: 150,
@@ -1791,7 +2920,17 @@
       night_clear_ev2_only: ''
     },
     scene_component_map: {},
+    scene_node_map: {},
     scene_path_map: {},
+    // Transparent scene overlays (e.g. water-tank fill frames). Each entry:
+    // { id, entity, x, y, width, height, mode:'frames'| 'clip', frames:[{max,image}],
+    //   image, tap_action, double_tap_action }
+    scene_overlays: [],
+    // Per-node click actions. Keys: solar|grid|load|battery|ev|ev2|heat-pump
+    // { tap_action: {action:'more-info'| 'navigate'| 'url'| 'none', entity?, navigation_path?, url_path?},
+    //   double_tap_action: { ... } }
+    node_actions: {},
+    wire_hub_links: { ...DEFAULT_WIRE_HUB_LINKS },
     paths: {
       line_solar_load: 'M 351 292 L 352 338 L 352 338',
       line_grid_load: 'M 434 402 Q 434 402 351 375 Q 352 340 351 341',
@@ -1905,6 +3044,112 @@
     return joinAsset(base, heatPumpSceneFile(file));
   }
 
+  const STOCK_BACKGROUND_BASE = '/local/community/tesla-style-energy-flow/backgrounds';
+  const PHOTOREAL_BACKGROUND_BASE = `${STOCK_BACKGROUND_BASE}/photoreal`;
+
+  function pathPointsAtPhotoreal(value) {
+    const clean = String(value || '').trim().replace(/\\/g, '/').replace(/\/+$/, '');
+    return /(^|\/)photoreal(\/|$)/.test(clean);
+  }
+
+  function usesPhotorealFolder(config) {
+    // A folder path may stop at `/photoreal` with no trailing slash. The
+    // sample house is on when either the asset base or the picture URL
+    // points at that folder.
+    return pathPointsAtPhotoreal(config?.background_asset_base) || pathPointsAtPhotoreal(config?.background);
+  }
+
+  function resolveSceneStyle(config) {
+    // v0.40 wrote scene_style into saved cards, then v0.40.1 ignored it and
+    // showed the original house again. A later upgrade must not turn those
+    // leftover keys back into the sample house. The sample is on only when
+    // the card is actually pointed at the photoreal folder.
+    return usesPhotorealFolder(config) ? 'photoreal' : 'classic';
+  }
+
+  function isStockBackgroundBase(value) {
+    const base = String(value || '').trim().replace(/\/+$/, '');
+    return !base || base === STOCK_BACKGROUND_BASE || base === PHOTOREAL_BACKGROUND_BASE;
+  }
+
+  function isStockBackgroundUrl(value) {
+    const url = String(value || '').trim();
+    if (!url) return true;
+    return url === `${STOCK_BACKGROUND_BASE}/scene_day_clear_idle.png`
+      || url === `${PHOTOREAL_BACKGROUND_BASE}/scene_day_clear_idle.png`;
+  }
+
+  function heatPumpIconBase(base) {
+    const clean = String(base || STOCK_BACKGROUND_BASE).trim().replace(/\/+$/, '');
+    return clean.endsWith('/photoreal') ? clean.slice(0, -'/photoreal'.length) : clean;
+  }
+
+  function heatPumpIconVisible(config) {
+    // v0.40.1 ignores a leftover show_heat_pump_icon key. Honor it only after
+    // the new layout options are turned on.
+    if (layoutExtrasEnabled(config) && config && Object.prototype.hasOwnProperty.call(config, 'show_heat_pump_icon')) {
+      return !!config.show_heat_pump_icon;
+    }
+    return resolveSceneStyle(config) !== 'photoreal';
+  }
+
+  const PHOTOREAL_STOCK_PATHS = Object.freeze({
+    line_solar_load: 'M 392 200 L 426 322',
+    line_grid_load: 'M 530 362 Q 480 348 426 322',
+    line_battery_load: 'M 390 328 L 426 322',
+    line_junction_home_load: 'M 426 322 Q 150 -120 100 240',
+    line_wallbox_ev: 'M 426 322 Q 280 360 155 375',
+    line_wallbox_ev2: 'M 426 322 Q 455 350 470 368',
+    line_solar_grid: 'M 392 200 L 426 322 L 530 362',
+    line_solar_battery: 'M 392 200 L 426 322 L 390 328',
+    line_grid_battery: 'M 426 322 L 390 328',
+    line_heat_pump: 'M 426 322 L 460 348'
+  });
+
+  function retargetStockPaths(paths, style) {
+    const stock = style === 'photoreal' ? PHOTOREAL_STOCK_PATHS : DEFAULT_CONFIG.paths;
+    const next = { ...(paths || {}) };
+    Object.keys(stock).forEach((key) => {
+      const value = String(next[key] || '').trim();
+      if (!value || value === DEFAULT_CONFIG.paths[key] || value === PHOTOREAL_STOCK_PATHS[key]) {
+        next[key] = stock[key];
+      }
+    });
+    return next;
+  }
+
+  function normalizeCardConfig(merged, incoming) {
+    const source = incoming || {};
+    const cfg = { ...(merged || {}) };
+    const style = resolveSceneStyle({ ...cfg, ...source });
+    cfg.scene_style = style;
+    cfg.layout_extras = source.layout_extras === true;
+    if (!cfg.entities || typeof cfg.entities !== 'object' || Array.isArray(cfg.entities)) {
+      cfg.entities = { ...(DEFAULT_CONFIG.entities || {}) };
+    }
+    if (style === 'photoreal' && isStockBackgroundBase(source.background_asset_base ?? cfg.background_asset_base)) {
+      cfg.background_asset_base = PHOTOREAL_BACKGROUND_BASE;
+    } else if (style === 'classic' && isStockBackgroundBase(source.background_asset_base ?? cfg.background_asset_base)) {
+      cfg.background_asset_base = STOCK_BACKGROUND_BASE;
+    }
+    if (isStockBackgroundUrl(source.background ?? cfg.background)) {
+      cfg.background = `${cfg.background_asset_base}/scene_day_clear_idle.png`;
+    }
+    if (source.scene_frame_height === undefined || source.scene_frame_height === null || source.scene_frame_height === '') {
+      cfg.scene_frame_height = style === 'photoreal' ? 450 : 460;
+    }
+    // Stock installs pick up the wire geometry for the chosen house. A custom
+    // background folder, or a path the user already changed, stays as saved.
+    if (isStockBackgroundBase(cfg.background_asset_base)) {
+      cfg.paths = retargetStockPaths(cfg.paths, style);
+    }
+    return cfg;
+  }
+
+  function layoutFor(config) {
+    return resolveSceneStyle(config) === 'photoreal' ? PHOTOREAL_LAYOUT : CLASSIC_LAYOUT;
+  }
+
   function compactStringMap(map) {
     const out = {};
     Object.entries(map || {}).forEach(([key, value]) => {
@@ -1989,6 +3234,10 @@
     if (!state || ['unknown', 'unavailable', 'none', 'null'].includes(state)) return false;
     if (['on', 'home', 'present', 'true', 'occupied', 'detected'].includes(state)) return true;
     if (['off', 'not_home', 'away', 'false', 'clear', 'idle'].includes(state)) return false;
+    // device_tracker / person: only explicit "home" counts (zone names ≠ home).
+    const entityId = String(entityState.entity_id || '');
+    const domain = entityId.split('.')[0];
+    if (domain === 'device_tracker' || domain === 'person') return false;
     const numeric = Number(state);
     if (Number.isFinite(numeric)) return numeric > 0;
     return true;
@@ -2001,7 +3250,7 @@
 
   class EnergyFlowProCard extends HTMLElement {
     static getConfigElement() {
-      return document.createElement('tesla-style-energy-flow-editor');
+      return document.createElement(`${CARD_TYPE}-editor`);
     }
 
     static getStubConfig() {
@@ -2055,10 +3304,13 @@
       this._trackedIdsCache = null;
       this._sceneFlowPathMapCache = null;
       this._sceneFlowComponentMapCache = null;
+      this._nodeClickTimers = {};
+      this._overlayClickTimers = {};
+      this._overlayFrameCache = {};
     }
 
     setConfig(config) {
-      this._config = deepMerge(DEFAULT_CONFIG, config || {});
+      this._config = normalizeCardConfig(deepMerge(DEFAULT_CONFIG, config || {}), config || {});
       this._initialized = false;
       this._lastAppliedSceneFlowProfile = '';
       this._lastAppliedSceneFlowComponentProfile = '';
@@ -2066,10 +3318,14 @@
       this._bgCacheValue = '';
       this._warnedGridInvertIgnored = false;
       this._warnedBatteryInvertIgnored = false;
+      this._warnedBatterySign = false;
       this._smoothState = {};
       this._pathLastActive = {};
       this._lastDominant = {};
       this._evSolarOnlyActive = false;
+      this._nodeClickTimers = {};
+      this._overlayClickTimers = {};
+      this._overlayFrameCache = {};
       // Config-derived caches — invalidate so the next render rebuilds them.
       this._elCache = new Map();
       this._flowLinesCache = null;
@@ -2111,6 +3367,13 @@
         e.weather,
         e.sun || 'sun.sun',
       ].filter(Boolean);
+      const overlays = layoutExtrasEnabled(this._config) && Array.isArray(this._config?.scene_overlays)
+        ? this._config.scene_overlays
+        : [];
+      overlays.forEach((overlay) => {
+        const id = String(overlay?.entity || '').trim();
+        if (id) this._trackedIdsCache.push(id);
+      });
       return this._trackedIdsCache;
     }
 
@@ -2127,13 +3390,20 @@
     }
 
     getCardSize() {
-      return 7;
+      return 6;
     }
 
+    // Sections view: height follows the scene aspect (no forced grey letterbox).
+    // Users can still pin rows via the card Layout tab / grid_options.
     getGridOptions() {
+      const grid = this._config?.grid_options || {};
+      const rows = grid.rows != null ? grid.rows : 'auto';
+      const columns = grid.columns != null ? grid.columns : 12;
       return {
-        rows: 10,
-        min_rows: 8
+        columns,
+        rows,
+        min_rows: grid.min_rows != null ? grid.min_rows : 3,
+        min_columns: grid.min_columns != null ? grid.min_columns : 6
       };
     }
 
@@ -2205,6 +3475,22 @@
       if (group) group.classList.toggle('inactive', !isActive);
     }
 
+    _dominantFlowClass(id, solarW, batteryW, gridW, fallback) {
+      const values = { 'flow-solar': solarW, 'flow-green': batteryW, 'flow-broken': gridW };
+      let raw = fallback || 'flow-solar';
+      let max = -Infinity;
+      for (const cls of Object.keys(values)) {
+        if (values[cls] > max) { max = values[cls]; raw = cls; }
+      }
+      const STICK_MARGIN = 1.15;
+      const last = this._lastDominant[id];
+      if (!last || last === raw || values[raw] > values[last] * STICK_MARGIN) {
+        this._lastDominant[id] = raw;
+        return raw;
+      }
+      return last;
+    }
+
     _activatePath(id, cls, watt, minW = FLOW_MIN_W, reverse = false) {
       const key = id + '|' + cls;
       if (watt <= 0) {
@@ -2247,28 +3533,6 @@
           this._syncedFlowAnimations.add(animation);
         }
       });
-    }
-
-    _dominantFlowClass(id, solarW, batteryW, gridW, fallback) {
-      const values = { 'flow-solar': solarW, 'flow-green': batteryW, 'flow-broken': gridW };
-      // Raw winner this frame.
-      let raw = fallback || 'flow-solar';
-      let max = -Infinity;
-      for (const cls of Object.keys(values)) {
-        if (values[cls] > max) { max = values[cls]; raw = cls; }
-      }
-      // Hysteresis: when two sources are similar (e.g. battery 800 W and grid
-      // 820 W feeding the home node), strict comparison flips the color every
-      // render. Stay on the previous winner unless the new candidate exceeds
-      // it by 15 %. id is per-line ('home', 'ev') so the two lines track
-      // independently.
-      const STICK_MARGIN = 1.15;
-      const last = this._lastDominant[id];
-      if (!last || last === raw || values[raw] > values[last] * STICK_MARGIN) {
-        this._lastDominant[id] = raw;
-        return raw;
-      }
-      return last;
     }
 
     // Time-based EWMA. Called once per render per smoothed channel. Since the
@@ -2425,6 +3689,7 @@
       if (!wrap) return;
       const stormy = weatherGroup === 'rain' || weatherGroup === 'storm' || weatherGroup === 'snow';
       wrap.dataset.sceneTone = stormy ? 'storm' : (timeSlot || 'afternoon');
+      wrap.dataset.sceneStyle = resolveSceneStyle(this._config);
     }
 
     _defaultBackgroundMap() {
@@ -2463,9 +3728,10 @@
     // nested objects each call, so memoize and invalidate in setConfig().
     _sceneFlowPathMap() {
       if (!this._sceneFlowPathMapCache) {
+        const layout = layoutFor(this._config);
         const defaults = this._config.entities.heat_pump_power
-          ? SCENE_FLOW_PATH_MAP
-          : STANDARD_SCENE_FLOW_PATH_MAP;
+          ? layout.sceneFlowPathMap
+          : layout.standardSceneFlowPathMap;
         this._sceneFlowPathMapCache = deepMerge(defaults, this._config.scene_path_map || {});
       }
       return this._sceneFlowPathMapCache;
@@ -2473,9 +3739,10 @@
 
     _sceneFlowComponentMap() {
       if (!this._sceneFlowComponentMapCache) {
+        const layout = layoutFor(this._config);
         const defaults = this._config.entities.heat_pump_power
-          ? SCENE_COMPONENTS_WITH_HEAT_PUMP
-          : STANDARD_SCENE_FLOW_COMPONENT_MAP;
+          ? layout.sceneFlowComponentMap
+          : layout.standardSceneFlowComponentMap;
         this._sceneFlowComponentMapCache = deepMerge(defaults, this._config.scene_component_map || {});
       }
       return this._sceneFlowComponentMapCache;
@@ -2595,6 +3862,53 @@
       }
     }
 
+    _applyBackgroundFit() {
+      const img = this.shadowRoot.querySelector('#flow-scene-image');
+      if (!img) return;
+      // Fill the card box (no letterbox bars). Crop only if cell aspect differs.
+      const next = 'xMidYMid slice';
+      if (img.getAttribute('preserveAspectRatio') !== next) {
+        img.setAttribute('preserveAspectRatio', next);
+      }
+      if (img.getAttribute('width') !== '600') img.setAttribute('width', '600');
+      if (img.getAttribute('height') !== '460') img.setAttribute('height', '460');
+      // Frame / matte / crop are applied in _renderStatic via nested SVG.
+    }
+
+    _isEntityOnline(entityId) {
+      if (!entityId) return false;
+      const st = this._entityState(entityId);
+      if (!st) return false;
+      const state = String(st.state || '').trim().toLowerCase();
+      return !!state && state !== 'unavailable' && state !== 'unknown';
+    }
+
+    _isBatteryOnline() {
+      const e = this._config?.entities || {};
+      const ids = [
+        e.battery_level,
+        e.battery_power,
+        e.battery_charge_power,
+        e.battery_discharge_power
+      ].filter(Boolean);
+      if (!ids.length) return false;
+      return ids.some((id) => this._isEntityOnline(id));
+    }
+
+    _applySceneNodeOrigins(sceneHref) {
+      const sceneKey = sceneProfileKey(sceneHref);
+      Object.entries(NODE_GROUP_IDS).forEach(([nodeKey, groupId]) => {
+        const group = this.shadowRoot.querySelector(`#${groupId}`);
+        if (!group) return;
+        const origin = resolveNodeOrigin(this._config, nodeKey, sceneKey);
+        const next = `translate(${origin.x}, ${origin.y})`;
+        if (group.getAttribute('transform') !== next) {
+          group.setAttribute('transform', next);
+        }
+      });
+    }
+
+
     _setHeatPumpIcon(url) {
       const img = this.shadowRoot.querySelector('#heat-pump-icon');
       if (!img || !url) return;
@@ -2603,12 +3917,12 @@
       }
     }
 
+    _resolveScenePathProfile(sceneKey) {
+      return resolveScenePathProfile(this._config, sceneKey);
+    }
+
     _initialPathProfile() {
-      const configProfile = profileFromConfigPaths(this._config.paths);
-      const sceneKey = sceneProfileKey(this._config.background);
-      const sceneProfile = this._sceneFlowPathMap()[sceneKey];
-      if (!sceneProfile) return configProfile;
-      return { ...configProfile, ...sceneProfile };
+      return resolveScenePathProfile(this._config, sceneProfileKey(this._config.background));
     }
 
     _applyPathProfile(profile, marker) {
@@ -2631,19 +3945,32 @@
       return applied;
     }
 
+    _layoutSignature() {
+      const cfg = this._config || {};
+      return JSON.stringify({
+        scale: cfg.scene_scale,
+        frameH: cfg.scene_frame_height,
+        padT: cfg.scene_pad_top,
+        padB: cfg.scene_pad_bottom,
+        nodes: cfg.scene_node_map || {},
+        paths: cfg.scene_path_map || {},
+        components: cfg.scene_component_map || {},
+        basePaths: cfg.paths || {}
+      });
+    }
+
     _applySceneFlowPaths(sceneHref) {
       const sceneKey = sceneProfileKey(sceneHref);
-      const sceneProfile = this._sceneFlowPathMap()[sceneKey];
-      if (sceneProfile) {
-        if (this._lastAppliedSceneFlowProfile !== sceneKey) {
-          this._applyPathProfile(sceneProfile, sceneKey);
-        }
-        return;
-      }
-      if (this._lastAppliedSceneFlowProfile !== '__config__') {
-        const fallbackProfile = profileFromConfigPaths(this._config.paths);
-        this._applyPathProfile(fallbackProfile, '__config__');
-      }
+      const sceneProfile = this._resolveScenePathProfile(sceneKey);
+      const marker = `${sceneKey}:${this._layoutSignature()}`;
+      if (this._lastAppliedSceneFlowProfile === marker) return;
+      this._applyPathProfile(sceneProfile, marker);
+    }
+
+    _hasUserComponentLayout() {
+      const comps = (this._config && this._config.scene_component_map) || {};
+      const shared = comps['*'] || comps.default;
+      return !!(shared && typeof shared === 'object' && Object.keys(shared).length);
     }
 
     _applyComponentProfile(profile, marker) {
@@ -2662,11 +3989,15 @@
         });
         if (this._setSvgAttrs(target, attrs)) applied = true;
       });
+      // Always keep % / arrow glued beside kW. Skip the other auto-fitters when
+      // the user has a custom layout so guides and label stacks stay put.
       if (this._alignCompactValueRows()) applied = true;
-      if (this._alignLabelPowerColumns()) applied = true;
-      if (this._fitTextBlocksToViewBox()) applied = true;
-      if (this._alignCompactValueRows()) applied = true;
-      if (this._alignGuideTextClearance()) applied = true;
+      if (!this._hasUserComponentLayout()) {
+        if (this._alignLabelPowerColumns()) applied = true;
+        if (this._fitTextBlocksToViewBox()) applied = true;
+        if (this._alignCompactValueRows()) applied = true;
+        if (this._alignGuideTextClearance()) applied = true;
+      }
       if (applied && marker) this._lastAppliedSceneFlowComponentProfile = marker;
       return applied;
     }
@@ -2963,15 +4294,25 @@
       return applied;
     }
 
+    _resolveSceneComponentProfile(sceneKey) {
+      return resolveSceneComponentProfile(this._sceneFlowComponentMap(), sceneKey);
+    }
+
     _applySceneFlowComponents(sceneHref) {
       const sceneKey = sceneProfileKey(sceneHref);
-      const map = this._sceneFlowComponentMap();
-      const sceneProfile = map[sceneKey] || map['scene_day_clear_idle.png'];
-      const marker = map[sceneKey] ? sceneKey : 'scene_day_clear_idle.png';
-      if (!sceneProfile) return;
-      if (this._lastAppliedSceneFlowComponentProfile !== marker) {
-        this._applyComponentProfile(sceneProfile, marker);
-      }
+      const sceneProfile = resolveSceneComponentProfile(this._sceneFlowComponentMap(), sceneKey);
+      if (!sceneProfile || !Object.keys(sceneProfile).length) return;
+      const marker = `${sceneKey}:${JSON.stringify(sceneProfile)}`;
+      if (this._lastAppliedSceneFlowComponentProfile === marker) return;
+      this._applyComponentProfile(sceneProfile, marker);
+    }
+
+    _hasUserHeatPumpLayout() {
+      const nodes = (this._config && this._config.scene_node_map) || {};
+      const comps = (this._config && this._config.scene_component_map) || {};
+      if (nodes['*']?.['heat-pump'] || nodes.default?.['heat-pump']) return true;
+      const shared = comps['*'] || comps.default || {};
+      return !!(shared['heat-pump-label'] || shared['heat-pump-power'] || shared['heat-pump-guide']);
     }
 
     _renderStatic() {
@@ -2984,7 +4325,58 @@
       const sceneScale = clamp(safeNum(cfg.scene_scale, 1), 0.6, 1.4);
       const fontScale = clamp(safeNum(cfg.font_scale, 1), 0.75, 1.35);
       const backgroundDim = clamp(safeNum(cfg.background_dim, 1), 0, 1);
+      const extrasOn = layoutExtrasEnabled(cfg);
+      const inactiveOpacity = extrasOn
+        ? clamp(safeNum(cfg.inactive_label_opacity, 0.62), 0.15, 1)
+        : 0.45;
+      // Layout coords for nodes/overlays stay 600×460. Outer frame aspect is adjustable.
+      const designW = 600;
+      const designH = 460;
+      const classicHouse = resolveSceneStyle(cfg) !== 'photoreal';
+      // Leftover v0.40 frame keys stay ignored until the new layout options
+      // are turned on. The original house keeps the 600×460 window. The
+      // optional sample pictures use 450.
+      const frameW = extrasOn ? clamp(safeNum(cfg.scene_frame_width, 600), 400, 900) : 600;
+      const frameH = extrasOn
+        ? clamp(safeNum(cfg.scene_frame_height, classicHouse ? 460 : 450), 280, 640)
+        : (classicHouse ? 460 : 450);
+      let padTop = extrasOn ? clamp(safeNum(cfg.scene_pad_top, 0), -150, 180) : 0;
+      let padBottom = extrasOn ? clamp(safeNum(cfg.scene_pad_bottom, 0), -150, 180) : 0;
+      // Positive = solid matte inset in the outer frame; negative = crop into design space.
+      const cropTop = Math.max(0, -padTop);
+      const cropBottom = Math.max(0, -padBottom);
+      let matteTop = Math.max(0, padTop);
+      let matteBottom = Math.max(0, padBottom);
+      const maxMatte = frameH - 100;
+      if (matteTop + matteBottom > maxMatte) {
+        const s = maxMatte / (matteTop + matteBottom);
+        matteTop = Math.floor(matteTop * s);
+        matteBottom = Math.floor(matteBottom * s);
+      }
+      const maxCrop = designH - 120;
+      let contentY = cropTop;
+      let contentH = designH - cropTop - cropBottom;
+      if (contentH < 120) {
+        contentY = Math.min(contentY, designH - 120);
+        contentH = 120;
+      }
+      if (contentH > maxCrop + 120) {
+        contentH = designH - contentY - Math.min(cropBottom, designH - contentY - 120);
+      }
+      const innerY = matteTop;
+      const innerH = Math.max(100, frameH - matteTop - matteBottom);
+      const matteColor = (extrasOn && cssHexColor(cfg.scene_matte_color, ''))
+        || 'var(--ha-card-background, var(--card-background-color, #1c1c1c))';
       const pathD = (id, configKey) => p[id] || cfg.paths?.[configKey] || DEFAULT_CONFIG.paths[configKey];
+      const layoutSceneKey = sceneProfileKey(cfg.background);
+      const nodeAt = (key) => resolveNodeOrigin(cfg, key, layoutSceneKey);
+      const solarAt = nodeAt('solar');
+      const gridAt = nodeAt('grid');
+      const loadAt = nodeAt('load');
+      const batteryAt = nodeAt('battery');
+      const evAt = nodeAt('ev');
+      const ev2At = nodeAt('ev2');
+      const heatPumpAt = nodeAt('heat-pump');
       this._lastAppliedSceneFlowProfile = '';
       this._lastAppliedSceneFlowComponentProfile = '';
       this._heatPumpFitKey = '';
@@ -2992,36 +4384,71 @@
       this._elCache = new Map();
       this._flowLinesCache = null;
       this._syncedFlowAnimations = new WeakSet();
+      const vbX = (frameW / 2) - ((frameW / 2) / sceneScale);
+      const vbY = (frameH / 2) - ((frameH / 2) / sceneScale);
+      const vbW = frameW / sceneScale;
+      const vbH = frameH / sceneScale;
 
       this.shadowRoot.innerHTML = `
         <style>
           :host {
             display: block;
+            width: 100%;
+            height: auto;
+            background: transparent;
+            --flow-inactive-opacity: ${inactiveOpacity};
+            ${wireColorVars(cfg)};
           }
           ha-card {
+            display: block;
+            width: 100%;
+            height: auto;
             overflow: hidden;
+            background: transparent !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            box-shadow: none;
+            border: 0 !important;
+            border-radius: 12px;
           }
           .wrap {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            height: auto;
+            box-sizing: border-box;
             padding: 0;
             --flow-font-scale: ${fontScale};
+            background: transparent;
+            line-height: 0;
           }
           .card-title {
+            flex: 0 0 auto;
             font-size: calc(14px * var(--flow-font-scale));
             font-weight: 600;
             letter-spacing: 0.04em;
             padding: 14px 14px 8px;
             color: var(--primary-text-color);
+            line-height: 1.3;
           }
           .scene {
+            flex: 0 0 auto;
             padding: 0;
+            margin: 0;
+            width: 100%;
+            aspect-ratio: ${frameW} / ${frameH};
+            line-height: 0;
           }
           svg {
             width: 100%;
-            height: auto;
+            height: 100%;
             display: block;
-            border-radius: 16px;
+            border-radius: 12px;
             border: 0;
-            background: #020617;
+            background: transparent;
+          }
+          .scene-matte {
+            fill: ${matteColor};
           }
           .flow-scene-dim {
             fill: #020817;
@@ -3076,6 +4503,25 @@
           .flow-node-bg.active {
             fill: rgba(255,255,255,0.72);
             filter: drop-shadow(0 0 6px rgba(255,255,255,0.35));
+          }
+          /* Inverter hub is editor-only — never show a marker on the live card. */
+          .flow-node-bg.inverter-hub,
+          #inverter-node-group {
+            display: none !important;
+          }
+          .wrap[data-layout-extras="on"] .flow-node[data-node-action],
+          .scene-overlay-hit {
+            cursor: pointer;
+          }
+          /* Overlay art is mostly transparent but SVG <image> still hits the
+             full box — keep images inert and only use a tight hit rect. */
+          .scene-overlay,
+          .scene-overlay image {
+            pointer-events: none;
+          }
+          .scene-overlay-hit {
+            pointer-events: auto;
+            fill: transparent;
           }
           .flow-node-guide {
             stroke: rgba(214, 218, 224, 0.48);
@@ -3185,6 +4631,38 @@
                     drop-shadow(0 0 10px rgba(0, 0, 0, 0.78))
                     drop-shadow(0 0 16px rgba(0, 0, 0, 0.52));
           }
+          .wrap[data-layout-extras="on"] .flow-node.inactive .flow-label,
+          .wrap[data-layout-extras="on"] .flow-node.inactive .flow-power,
+          .wrap[data-layout-extras="on"] .flow-node.inactive .flow-pct,
+          .wrap[data-layout-extras="on"] .flow-node.inactive .flow-arrow,
+          .wrap[data-layout-extras="on"] .flow-node.inactive .flow-status {
+            fill: rgba(203, 213, 225, 0.95) !important;
+            opacity: var(--flow-inactive-opacity, 0.62);
+            text-shadow: 0 1px 2px rgba(2, 6, 23, 0.45);
+            filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.55));
+          }
+          .wrap[data-layout-extras="on"] .flow-node.inactive .flow-node-guide {
+            opacity: calc(var(--flow-inactive-opacity, 0.62) * 0.85);
+          }
+          /* With the new layout options on, the battery stays readable while idle. */
+          .wrap[data-layout-extras="on"] #battery-node-group.inactive .flow-label,
+          .wrap[data-layout-extras="on"] #battery-node-group.inactive .flow-power,
+          .wrap[data-layout-extras="on"] #battery-node-group.inactive .flow-pct,
+          .wrap[data-layout-extras="on"] #battery-node-group.inactive .flow-arrow {
+            fill: #f8fafc !important;
+            opacity: 0.95;
+            text-shadow: 0 1px 2px rgba(2, 6, 23, 0.55);
+            filter: drop-shadow(0 0 4px rgba(0, 0, 0, 0.95))
+                    drop-shadow(0 0 10px rgba(0, 0, 0, 0.78))
+                    drop-shadow(0 0 16px rgba(0, 0, 0, 0.52));
+          }
+          .wrap[data-layout-extras="on"] #battery-node-group.inactive .flow-arrow {
+            fill: #2ee89b !important;
+            filter: drop-shadow(0 0 5px rgba(46, 232, 155, 0.46));
+          }
+          .wrap[data-layout-extras="on"] #battery-node-group.inactive .flow-label {
+            fill: rgba(198, 202, 208, 0.78) !important;
+          }
           .ev-hidden {
             display: none;
           }
@@ -3240,6 +4718,19 @@
           .flow-trail-group.active.flow-green { color: #4ade80; }
           .flow-trail-group.active.flow-broken { color: #ff5d73; }
           .flow-trail-group.active.flow-amber { color: #fb923c; }
+          .flow-trail-group.active.flow-home { color: #ffe066; }
+          .flow-trail-group.active.flow-grid { color: #ff5d73; }
+          .flow-trail-group.active.flow-vehicle { color: #ff5d73; }
+          /* Wire colours recolour only the moving trail, and only after the
+             new layout options are on. The guide stays muted so the flow
+             remains the bright part of the line. */
+          .wrap[data-layout-extras="on"] .flow-trail-group.active.flow-solar { color: var(--wire-solar); }
+          .wrap[data-layout-extras="on"] .flow-trail-group.active.flow-green { color: var(--wire-battery); }
+          .wrap[data-layout-extras="on"] .flow-trail-group.active.flow-home { color: var(--wire-home); }
+          .wrap[data-layout-extras="on"] .flow-trail-group.active.flow-grid,
+          .wrap[data-layout-extras="on"] .flow-trail-group.active.flow-broken { color: var(--wire-grid); }
+          .wrap[data-layout-extras="on"] .flow-trail-group.active.flow-vehicle { color: var(--wire-vehicle); }
+          .wrap[data-layout-extras="on"] .flow-trail-group.active.flow-amber { color: var(--wire-heat); }
           .hide-labels .flow-label,
           .hide-labels .flow-power,
           .hide-labels .flow-pct,
@@ -3266,13 +4757,25 @@
             .flow-line.active.flow-green { stroke: #4ade80; }
             .flow-line.active.flow-broken { stroke: #ff5d73; }
             .flow-line.active.flow-amber { stroke: #fb923c; }
+            .flow-line.active.flow-home { stroke: #ffe066; }
+            .flow-line.active.flow-grid,
+            .flow-line.active.flow-vehicle { stroke: #ff5d73; }
+            .wrap[data-layout-extras="on"] .flow-line.active.flow-solar { stroke: var(--wire-solar); }
+            .wrap[data-layout-extras="on"] .flow-line.active.flow-green { stroke: var(--wire-battery); }
+            .wrap[data-layout-extras="on"] .flow-line.active.flow-home { stroke: var(--wire-home); }
+            .wrap[data-layout-extras="on"] .flow-line.active.flow-grid,
+            .wrap[data-layout-extras="on"] .flow-line.active.flow-broken { stroke: var(--wire-grid); }
+            .wrap[data-layout-extras="on"] .flow-line.active.flow-vehicle { stroke: var(--wire-vehicle); }
+            .wrap[data-layout-extras="on"] .flow-line.active.flow-amber { stroke: var(--wire-heat); }
           }
         </style>
         <ha-card>
-          <div class="wrap ${showLabelsClass}" data-scene-tone="afternoon">
+          <div class="wrap ${showLabelsClass}" data-scene-tone="afternoon" data-scene-style="${resolveSceneStyle(cfg)}" data-layout-extras="${extrasOn ? 'on' : 'off'}" style="--scene-aspect: ${frameW} / ${frameH};">
             ${titleHtml}
             <div class="scene">
-              <svg viewBox="${300 - (300 / sceneScale)} ${230 - (230 / sceneScale)} ${600 / sceneScale} ${460 / sceneScale}">
+              <svg viewBox="${vbX} ${vbY} ${vbW} ${vbH}">
+                <rect class="scene-matte" x="0" y="0" width="${frameW}" height="${frameH}"></rect>
+                <svg x="0" y="${innerY}" width="${frameW}" height="${innerH}" viewBox="0 ${contentY} ${designW} ${contentH}" preserveAspectRatio="xMidYMid meet">
                 <defs>
                   <linearGradient id="flow-sky-fade" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stop-color="#020817" stop-opacity="0.9"></stop>
@@ -3289,12 +4792,12 @@
                     <stop offset="100%" stop-color="#020817" stop-opacity="0.78"></stop>
                   </radialGradient>
                 </defs>
-                <image id="flow-scene-image" href="${initialBackground}" x="0" y="0" width="600" height="460" preserveAspectRatio="xMidYMid slice"></image>
+                <image id="flow-scene-image" href="${initialBackground}" x="0" y="0" width="${designW}" height="${designH}" preserveAspectRatio="xMidYMid slice"></image>
                 <g class="flow-background-dim" opacity="${backgroundDim}">
-                  <rect class="flow-scene-dim" x="0" y="0" width="600" height="460"></rect>
-                  <rect class="flow-sky-dim" x="0" y="0" width="600" height="260"></rect>
-                  <rect class="flow-bottom-dim" x="0" y="230" width="600" height="230"></rect>
-                  <rect class="flow-vignette" x="0" y="0" width="600" height="460"></rect>
+                  <rect class="flow-scene-dim" x="0" y="0" width="${designW}" height="${designH}"></rect>
+                  <rect class="flow-sky-dim" x="0" y="0" width="${designW}" height="${designH * 0.565}"></rect>
+                  <rect class="flow-bottom-dim" x="0" y="${designH * 0.5}" width="${designW}" height="${designH * 0.5}"></rect>
+                  <rect class="flow-vignette" x="0" y="0" width="${designW}" height="${designH}"></rect>
                 </g>
 
                 ${flowPathMarkup('line-solar-load', pathD('line-solar-load', 'line_solar_load'))}
@@ -3302,14 +4805,20 @@
                 ${flowPathMarkup('line-battery-load', pathD('line-battery-load', 'line_battery_load'))}
                 ${flowPathMarkup('line-junction-home-load', pathD('line-junction-home-load', 'line_junction_home_load'))}
                 ${flowPathMarkup('line-wallbox-ev', pathD('line-wallbox-ev', 'line_wallbox_ev'))}
-                ${flowPathMarkup('line-wallbox-ev2', pathD('line-wallbox-ev2', 'line_wallbox_ev2'))}
-                ${flowPathMarkup('line-heat-pump', pathD('line-heat-pump', 'line_heat_pump'))}
+                ${(resolveSceneStyle(cfg) === 'classic' || cfg.entities.ev2_power || cfg.entities.ev2_battery || cfg.entities.ev2_charge_switch || cfg.entities.ev2_presence || cfg.ev2_label)
+                  ? flowPathMarkup('line-wallbox-ev2', pathD('line-wallbox-ev2', 'line_wallbox_ev2'))
+                  : ''}
+                ${(resolveSceneStyle(cfg) === 'classic' || cfg.entities.heat_pump_power)
+                  ? flowPathMarkup('line-heat-pump', pathD('line-heat-pump', 'line_heat_pump'))
+                  : ''}
+                ${resolveSceneStyle(cfg) === 'classic' ? `
                 ${flowPathMarkup('line-solar-grid', pathD('line-solar-grid', 'line_solar_grid'))}
                 ${flowPathMarkup('line-solar-battery', pathD('line-solar-battery', 'line_solar_battery'))}
                 ${flowPathMarkup('line-grid-battery', pathD('line-grid-battery', 'line_grid_battery'))}
+                ` : ''}
 
-                <g class="flow-node heat-pump-hidden" id="heat-pump-node-group" transform="translate(445, 365)">
-                  <image id="heat-pump-icon" href="${joinAsset(cfg.background_asset_base, 'heat_pump_icon_day.png')}" x="-35" y="-54" width="70" height="54" preserveAspectRatio="xMidYMax meet"></image>
+                <g class="flow-node heat-pump-hidden" id="heat-pump-node-group" data-node-action="heat-pump" transform="translate(${heatPumpAt.x}, ${heatPumpAt.y})">
+                  <image id="heat-pump-icon" href="${joinAsset(heatPumpIconBase(cfg.background_asset_base), 'heat_pump_icon_day.png')}" x="-35" y="-54" width="70" height="54" preserveAspectRatio="xMidYMax meet"></image>
                   <circle class="flow-node-bg" id="node-heat-pump-bg" cx="0" cy="0" r="5"></circle>
                   <line class="flow-node-guide" id="flow-heat-pump-guide" x1="38" y1="-27" x2="48" y2="-27"></line>
                   <text class="flow-label" id="flow-heat-pump-label" x="80" y="-38">${this._t('card.node.heat_pump', 'Heat Pump')}</text>
@@ -3317,7 +4826,7 @@
                   <text class="flow-status" id="flow-heat-pump-status" x="0" y="-62"></text>
                 </g>
 
-                <g class="flow-node" transform="translate(286, 155)">
+                <g class="flow-node" id="solar-node-group" data-node-action="solar" transform="translate(${solarAt.x}, ${solarAt.y})">
                   <circle class="flow-node-bg" id="node-solar-bg" cx="0" cy="0" r="5"></circle>
                   <line class="flow-node-guide" id="flow-solar-guide" x1="0" y1="-92" x2="0" y2="-12"></line>
                   <text class="flow-label" id="flow-solar-label" x="0" y="-96">${this._t('card.node.solar', 'Solare')}</text>
@@ -3339,7 +4848,7 @@
                   <text class="roof-meta roof-meta-value" id="flow-roof-b-current" x="334" y="248">0 A</text>
                 </g>
 
-                <g class="flow-node" transform="translate(448, 336)">
+                <g class="flow-node" id="grid-node-group" data-node-action="grid" transform="translate(${gridAt.x}, ${gridAt.y})">
                   <circle class="flow-node-bg" id="node-grid-bg" cx="0" cy="0" r="5"></circle>
                   <line class="flow-node-guide" id="flow-grid-guide" x1="0" y1="12" x2="0" y2="42"></line>
                   <text class="flow-label" id="flow-grid-label" x="6" y="67">${this._t('card.node.grid', 'Rete')}</text>
@@ -3347,7 +4856,7 @@
                   <text class="flow-status" id="flow-grid-status" x="6" y="100">${this._t('card.status.connected', 'CONNESSA')}</text>
                 </g>
 
-                <g class="flow-node" transform="translate(465, 247)">
+                <g class="flow-node" id="load-node-group" data-node-action="load" transform="translate(${loadAt.x}, ${loadAt.y})">
                   <circle class="flow-node-bg" id="node-load-bg" cx="0" cy="0" r="5"></circle>
                   <line class="flow-node-guide" id="flow-load-guide" x1="0" y1="-84" x2="0" y2="-12"></line>
                   <text class="flow-label" id="flow-load-label" x="0" y="-96">${this._t('card.node.home', 'Casa')}</text>
@@ -3355,17 +4864,17 @@
                   <text class="flow-status" id="flow-load-status" x="0" y="-62">${this._t('card.status.consuming', 'IN CONSUMO')}</text>
                 </g>
 
-                <g class="flow-node" id="battery-node-group" transform="translate(314, 330)">
+                <g class="flow-node" id="battery-node-group" data-node-action="battery" transform="translate(${batteryAt.x}, ${batteryAt.y})">
                   <circle class="flow-node-bg" id="node-battery-bg" cx="0" cy="0" r="5"></circle>
                   <line class="flow-node-guide" id="flow-battery-guide" x1="0" y1="12" x2="0" y2="42"></line>
-                  <text class="flow-label" id="flow-battery-label" x="0" y="67">${this._t('card.node.battery', 'Batteria')}</text>
+                  <text class="flow-label" id="flow-battery-label" x="0" y="67">${escapeHtml(this._config.battery_label || this._t('card.node.battery', 'Batteria'))}</text>
                   <text class="flow-power" id="flow-battery-power" x="-8" y="97" text-anchor="end">0.0 kW</text>
                   <text class="flow-arrow" id="flow-battery-arrow" x="0" y="97" text-anchor="middle"></text>
                   <text class="flow-pct" id="flow-battery-pct" x="8" y="97" text-anchor="start">--%</text>
                   <text class="flow-status" id="flow-battery-status" x="0" y="118">${this._t('card.status.waiting', 'IN ATTESA')}</text>
                 </g>
 
-                <g class="flow-node" id="ev-node-group" transform="translate(184, 332)">
+                <g class="flow-node" id="ev-node-group" data-node-action="ev" transform="translate(${evAt.x}, ${evAt.y})">
                   <circle class="flow-node-bg" id="node-ev-bg" cx="0" cy="0" r="5"></circle>
                   <line class="flow-node-guide" id="flow-ev-guide" x1="0" y1="12" x2="0" y2="42"></line>
                   <text class="flow-label" id="flow-ev-label" x="0" y="61">${this._t('card.node.ev', 'EV')}</text>
@@ -3375,7 +4884,7 @@
                   <text class="flow-status" id="flow-ev-status" x="0" y="110">${this._t('card.status.off', 'OFF')}</text>
                 </g>
 
-                <g class="flow-node ev-hidden" id="ev2-node-group" transform="translate(106, 316)">
+                <g class="flow-node ev-hidden" id="ev2-node-group" data-node-action="ev2" transform="translate(${ev2At.x}, ${ev2At.y})">
                   <circle class="flow-node-bg" id="node-ev2-bg" cx="0" cy="0" r="5"></circle>
                   <line class="flow-node-guide" id="flow-ev2-guide" x1="0" y1="-18" x2="0" y2="12"></line>
                   <text class="flow-label" id="flow-ev2-label" x="0" y="-26">EV 2</text>
@@ -3384,12 +4893,311 @@
                   <text class="flow-pct" id="flow-ev2-pct" x="16" y="-8" text-anchor="start">--%</text>
                   <text class="flow-status" id="flow-ev2-status" x="0" y="24">${this._t('card.status.off', 'OFF')}</text>
                 </g>
+
+                ${this._overlayMarkup(cfg)}
+                </svg>
               </svg>
             </div>
           </div>
         </ha-card>
       `;
       this._initialized = true;
+      this._bindInteractiveActions();
+      this._updateOverlays();
+    }
+
+    _setSvgImageHref(img, url) {
+      if (!img) return;
+      const next = String(url || '');
+      if (!next) {
+        img.removeAttribute('href');
+        img.removeAttributeNS('http://www.w3.org/1999/xlink', 'href');
+        return;
+      }
+      if (img.getAttribute('href') !== next) img.setAttribute('href', next);
+      // Safari / older WebKit still resolve SVG <image> via xlink:href.
+      try {
+        if (img.getAttributeNS('http://www.w3.org/1999/xlink', 'href') !== next) {
+          img.setAttributeNS('http://www.w3.org/1999/xlink', 'href', next);
+        }
+      } catch (_) { /* ignore */ }
+    }
+
+    _overlayHitBox(raw, x, y, w, h) {
+      // Explicit hit box wins; otherwise map the tank content region inside the
+      // 1344×756 frame overlays (approx opaque bbox) into the placed image box.
+      if (raw?.hit_x != null || raw?.hit_y != null || raw?.hit_width != null || raw?.hit_height != null) {
+        return {
+          x: safeNum(raw.hit_x, x),
+          y: safeNum(raw.hit_y, y),
+          width: Math.max(8, safeNum(raw.hit_width, 40)),
+          height: Math.max(8, safeNum(raw.hit_height, 40))
+        };
+      }
+      const fx = clamp(safeNum(raw?.hit_norm_x, 1000 / 1344), 0, 1);
+      const fy = clamp(safeNum(raw?.hit_norm_y, 388 / 756), 0, 1);
+      const fw = clamp(safeNum(raw?.hit_norm_width, 97 / 1344), 0.01, 1);
+      const fh = clamp(safeNum(raw?.hit_norm_height, 106 / 756), 0.01, 1);
+      const padX = w * 0.01;
+      const padY = h * 0.01;
+      return {
+        x: x + (w * fx) - padX,
+        y: y + (h * fy) - padY,
+        width: (w * fw) + (padX * 2),
+        height: (h * fh) + (padY * 2)
+      };
+    }
+
+    _overlayMarkup(cfg) {
+      if (!layoutExtrasEnabled(cfg)) return '';
+      const overlays = Array.isArray(cfg?.scene_overlays) ? cfg.scene_overlays : [];
+      if (!overlays.length) return '';
+      return overlays.map((raw) => {
+        const id = String(raw?.id || 'overlay').replace(/[^a-zA-Z0-9_-]/g, '_') || 'overlay';
+        const x = safeNum(raw?.x, 0);
+        const y = safeNum(raw?.y, 0);
+        // Default box matches the scene viewBox. Callers can override x/y/w/h
+        // when overlay art uses a different framing than the live background.
+        const w = safeNum(raw?.width, 600);
+        const h = safeNum(raw?.height, 460);
+        const fit = safePreserveAspectRatio(raw?.preserve_aspect_ratio);
+        const clickable = !!(raw?.tap_action || raw?.double_tap_action || raw?.entity);
+        const level = this._overlayLevelPercent(raw);
+        const initialHref = this._pickOverlayFrame(raw, level);
+        const hrefAttr = initialHref ? ` href="${escapeHtml(initialHref)}"` : '';
+        const hit = clickable ? this._overlayHitBox(raw, x, y, w, h) : null;
+        const hitMarkup = hit
+          ? `<rect class="scene-overlay-hit" data-overlay-action="${id}" x="${hit.x}" y="${hit.y}" width="${hit.width}" height="${hit.height}"></rect>`
+          : '';
+        return `
+                <g class="scene-overlay" id="scene-overlay-${id}" data-overlay-id="${id}">
+                  <image id="scene-overlay-image-${id}"${hrefAttr} x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="${escapeHtml(fit)}"></image>
+                  ${hitMarkup}
+                </g>`;
+      }).join('');
+    }
+
+    _bindInteractiveActions() {
+      const root = this.shadowRoot;
+      if (!root || !layoutExtrasEnabled(this._config)) return;
+      root.querySelectorAll('[data-node-action]').forEach((el) => {
+        el.addEventListener('click', (ev) => this._onNodeActionClick(ev, 'tap'));
+        el.addEventListener('dblclick', (ev) => this._onNodeActionClick(ev, 'double_tap'));
+      });
+      root.querySelectorAll('[data-overlay-action]').forEach((el) => {
+        el.addEventListener('click', (ev) => this._onOverlayActionClick(ev, 'tap'));
+        el.addEventListener('dblclick', (ev) => this._onOverlayActionClick(ev, 'double_tap'));
+      });
+    }
+
+    _onNodeActionClick(ev, kind) {
+      const group = ev.currentTarget;
+      const nodeKey = group?.getAttribute?.('data-node-action');
+      if (!nodeKey) return;
+      ev.stopPropagation();
+      if (kind === 'double_tap') {
+        clearTimeout(this._nodeClickTimers[nodeKey]);
+        delete this._nodeClickTimers[nodeKey];
+        this._runNodeAction(nodeKey, 'double_tap');
+        return;
+      }
+      clearTimeout(this._nodeClickTimers[nodeKey]);
+      this._nodeClickTimers[nodeKey] = setTimeout(() => {
+        delete this._nodeClickTimers[nodeKey];
+        this._runNodeAction(nodeKey, 'tap');
+      }, 280);
+    }
+
+    _onOverlayActionClick(ev, kind) {
+      const group = ev.currentTarget;
+      const overlayId = group?.getAttribute?.('data-overlay-action');
+      if (!overlayId) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (kind === 'double_tap') {
+        clearTimeout(this._overlayClickTimers[overlayId]);
+        delete this._overlayClickTimers[overlayId];
+        this._runOverlayAction(overlayId, 'double_tap');
+        return;
+      }
+      clearTimeout(this._overlayClickTimers[overlayId]);
+      this._overlayClickTimers[overlayId] = setTimeout(() => {
+        delete this._overlayClickTimers[overlayId];
+        this._runOverlayAction(overlayId, 'tap');
+      }, 280);
+    }
+
+    _defaultEntityForNode(nodeKey) {
+      const e = this._config?.entities || {};
+      switch (nodeKey) {
+        case 'solar': return e.solar_power || '';
+        case 'grid': return e.grid_power || e.grid_import_power || '';
+        case 'load': return e.load_power || '';
+        case 'battery': return e.battery_level || e.battery_power || '';
+        case 'ev': return e.ev_battery || e.ev_power || '';
+        case 'ev2': return e.ev2_battery || e.ev2_power || '';
+        case 'heat-pump': return e.heat_pump_power || '';
+        default: return '';
+      }
+    }
+
+    _defaultActionForNode(nodeKey, kind) {
+      const entity = this._defaultEntityForNode(nodeKey);
+      if (!entity) return { action: 'none' };
+      if (kind === 'double_tap') {
+        return {
+          action: 'navigate',
+          navigation_path: `/history?entity_id=${encodeURIComponent(entity)}`
+        };
+      }
+      return { action: 'more-info', entity };
+    }
+
+    _resolveNodeAction(nodeKey, kind) {
+      if (!layoutExtrasEnabled(this._config)) return { action: 'none' };
+      const configured = this._config?.node_actions?.[nodeKey];
+      const key = kind === 'double_tap' ? 'double_tap_action' : 'tap_action';
+      if (configured && configured[key]) return configured[key];
+      // Allow shorthand: node_actions.solar = { action: 'more-info', entity: '...' }
+      if (configured && configured.action && kind === 'tap' && !configured.tap_action) {
+        return configured;
+      }
+      // Clicks stay off until a node action is set. Turning the layout
+      // options on does not start opening more-info by itself.
+      if (!configured) return { action: 'none' };
+      return this._defaultActionForNode(nodeKey, kind);
+    }
+
+    _runNodeAction(nodeKey, kind) {
+      this._performAction(this._resolveNodeAction(nodeKey, kind), this._defaultEntityForNode(nodeKey));
+    }
+
+    _findOverlayConfig(overlayId) {
+      const overlays = Array.isArray(this._config?.scene_overlays) ? this._config.scene_overlays : [];
+      return overlays.find((o) => String(o?.id || '').replace(/[^a-zA-Z0-9_-]/g, '_') === overlayId) || null;
+    }
+
+    _runOverlayAction(overlayId, kind) {
+      const overlay = this._findOverlayConfig(overlayId);
+      if (!overlay) return;
+      const key = kind === 'double_tap' ? 'double_tap_action' : 'tap_action';
+      let action = overlay[key];
+      if (!action && kind === 'tap' && overlay.entity) {
+        action = { action: 'more-info', entity: overlay.entity };
+      } else if (!action && kind === 'double_tap' && overlay.entity) {
+        action = {
+          action: 'navigate',
+          navigation_path: `/history?entity_id=${encodeURIComponent(overlay.entity)}`
+        };
+      }
+      if (!action) return;
+      this._performAction(action, overlay.entity || '');
+    }
+
+    _performAction(actionCfg, fallbackEntity) {
+      const action = String(actionCfg?.action || 'none').toLowerCase();
+      if (!action || action === 'none') return;
+      const entity = String(actionCfg?.entity || fallbackEntity || '').trim();
+      if (action === 'more-info') {
+        if (!entity) return;
+        const event = new Event('hass-more-info', { bubbles: true, composed: true });
+        event.detail = { entityId: entity };
+        this.dispatchEvent(event);
+        return;
+      }
+      if (action === 'navigate') {
+        const path = String(actionCfg?.navigation_path || '').trim();
+        if (!path) return;
+        history.pushState(null, '', path);
+        const event = new Event('location-changed', { bubbles: true, composed: true });
+        event.detail = { replace: false };
+        window.dispatchEvent(event);
+        return;
+      }
+      if (action === 'fire-dom-event') {
+        const event = new Event('ll-custom', { bubbles: true, composed: true });
+        event.detail = { ...actionCfg };
+        this.dispatchEvent(event);
+        return;
+      }
+      if (action === 'url') {
+        const url = String(actionCfg?.url_path || actionCfg?.url || '').trim();
+        if (!url) return;
+        let parsed;
+        try {
+          parsed = new URL(url, window.location.origin);
+        } catch (err) {
+          return;
+        }
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return;
+        window.open(parsed.href, String(actionCfg?.target || '_blank'));
+      }
+    }
+
+    _overlayLevelPercent(overlay) {
+      const entityId = String(overlay?.entity || '').trim();
+      if (!entityId) return Number.NaN;
+      const st = this._entityState(entityId);
+      if (!st) return Number.NaN;
+      let value = safeNum(st.state, Number.NaN);
+      if (!Number.isFinite(value)) return Number.NaN;
+      const unit = String(st.attributes?.unit_of_measurement || '').trim().toLowerCase();
+      // A 0–1 reading is a fraction only for a ratio (or unitless) sensor.
+      // Metres, litres and other units in that range stay as they are.
+      const ratio = !unit || unit === '1' || unit.includes('ratio');
+      if (ratio && !unit.includes('%') && value >= 0 && value <= 1.0001) value *= 100;
+      return clamp(value, 0, 100);
+    }
+
+    _pickOverlayFrame(overlay, levelPct) {
+      const frames = Array.isArray(overlay?.frames) ? overlay.frames.slice() : [];
+      if (!frames.length) return String(overlay?.image || '');
+      frames.sort((a, b) => safeNum(a?.max, 0) - safeNum(b?.max, 0));
+      if (!Number.isFinite(levelPct)) return String(frames[0]?.image || '');
+      let chosen = frames[0];
+      for (const frame of frames) {
+        chosen = frame;
+        if (levelPct <= safeNum(frame?.max, 100)) break;
+      }
+      return String(chosen?.image || '');
+    }
+
+    _updateOverlays() {
+      if (!layoutExtrasEnabled(this._config)) return;
+      const overlays = Array.isArray(this._config?.scene_overlays) ? this._config.scene_overlays : [];
+      if (!overlays.length) return;
+      if (!this._overlayFrameCache) this._overlayFrameCache = {};
+      overlays.forEach((overlay) => {
+        const id = String(overlay?.id || 'overlay').replace(/[^a-zA-Z0-9_-]/g, '_') || 'overlay';
+        const img = this._query(`#scene-overlay-image-${id}`);
+        if (!img) return;
+        const mode = String(overlay?.mode || 'frames').toLowerCase();
+        const level = this._overlayLevelPercent(overlay);
+        let href = '';
+        if (mode === 'clip' && overlay?.image) {
+          href = String(overlay.image);
+          const fullH = safeNum(overlay.height, 337.5);
+          const y0 = safeNum(overlay.y, 0);
+          if (Number.isFinite(level)) {
+            const visible = fullH * (level / 100);
+            const clipY = y0 + (fullH - visible);
+            img.setAttribute('y', String(clipY));
+            img.setAttribute('height', String(Math.max(0.1, visible)));
+            // Keep source top aligned inside the visible window via preserveAspectRatio.
+          }
+        } else {
+          href = this._pickOverlayFrame(overlay, level);
+        }
+        if (this._overlayFrameCache[id] !== href) {
+          this._overlayFrameCache[id] = href;
+          this._setSvgImageHref(img, href);
+        }
+        const group = this._query(`#scene-overlay-${id}`);
+        if (group) {
+          group.style.opacity = href ? '1' : '0';
+          group.style.display = href ? '' : 'none';
+        }
+      });
     }
 
     _renderDynamic() {
@@ -3507,22 +5315,38 @@
       // geometry instead of taking over the EV 1 spot of the single scene.
       const ev2KeepPosition = !!cfg.ev2_keep_position && ev2OnlyScene && evSceneActive;
       const evHideIdle = !!cfg.ev_hide_when_idle;
+      const evShowAway = !!cfg.ev_show_when_away;
       const evNodeGroup = this._query('#ev-node-group');
       const ev2NodeGroup = this._query('#ev2-node-group');
       const batteryNodeGroup = this._query('#battery-node-group');
       const heatPumpNodeGroup = this._query('#heat-pump-node-group');
       const roofAGroup = this._query('#roof-array-a-group');
       const roofBGroup = this._query('#roof-array-b-group');
-      const ev1 = (ev2KeepPosition ? null : primaryVisibleVehicle) || { power: 0, batteryText: '--%', labelText: this._t('card.node.ev', 'EV'), switchOn: false, configured: false, present: false };
-      const ev2 = (ev2KeepPosition ? primaryVisibleVehicle : secondaryVisibleVehicle) || { power: 0, batteryText: '--%', labelText: 'EV 2', switchOn: false, configured: false, present: false };
+      const emptyEv = { power: 0, batteryText: '--%', labelText: this._t('card.node.ev', 'EV'), switchOn: false, configured: false, present: false };
+      const emptyEv2 = { power: 0, batteryText: '--%', labelText: 'EV 2', switchOn: false, configured: false, present: false };
+      const ev1ByKey = evData.vehicles.find((vehicle) => vehicle.key === 'ev1');
+      const ev2ByKey = evData.vehicles.find((vehicle) => vehicle.key === 'ev2');
+      const ev1 = evShowAway
+        ? (ev1ByKey || emptyEv)
+        : ((ev2KeepPosition ? null : primaryVisibleVehicle) || emptyEv);
+      const ev2 = evShowAway
+        ? (ev2ByKey || emptyEv2)
+        : ((ev2KeepPosition ? primaryVisibleVehicle : secondaryVisibleVehicle) || emptyEv2);
+      const evNodeHidden = (vehicle) => {
+        if (!vehicle.configured) return true;
+        if (evShowAway) return false;
+        return evHideIdle && !(vehicle.power > 0 || vehicle.switchOn || vehicle.present);
+      };
       if (evNodeGroup) {
-        evNodeGroup.classList.toggle('ev-hidden', !ev1.configured || (evHideIdle && !(ev1.power > 0 || ev1.switchOn || ev1.present)));
+        evNodeGroup.classList.toggle('ev-hidden', evNodeHidden(ev1));
       }
       if (ev2NodeGroup) {
-        ev2NodeGroup.classList.toggle('ev-hidden', !ev2.configured || (evHideIdle && !(ev2.power > 0 || ev2.switchOn || ev2.present)));
+        ev2NodeGroup.classList.toggle('ev-hidden', evNodeHidden(ev2));
       }
       if (batteryNodeGroup) {
-        batteryNodeGroup.classList.toggle('battery-hidden', !batteryConfigured);
+        // Hide the whole battery stack only when offline / unconfigured —
+        // idle or 100% full must still show name + kW.
+        batteryNodeGroup.classList.toggle('battery-hidden', !batteryConfigured || !this._isBatteryOnline());
       }
       if (heatPumpNodeGroup) {
         heatPumpNodeGroup.classList.toggle('heat-pump-hidden', !heatPumpConfigured);
@@ -3542,6 +5366,8 @@
       // custom ev2_only image drawn from the dual scene lines up.
       const layoutHref = ev2KeepPosition ? this._resolveBackground(evSceneActive, true, false) : sceneHref;
       this._setBackground(sceneHref);
+      this._applyBackgroundFit();
+      this._applySceneNodeOrigins(layoutHref);
       this._applySceneFlowPaths(layoutHref);
       this._applySceneFlowComponents(layoutHref);
       // Heat pump sprite. Rain covers storm/snow too since there's no separate
@@ -3554,15 +5380,10 @@
         : (weatherGroup === 'rain' || weatherGroup === 'storm' || weatherGroup === 'snow')
           ? 'heat_pump_icon_rain.png'
           : 'heat_pump_icon_day.png';
-      this._setHeatPumpIcon(joinAsset(cfg.background_asset_base, heatPumpIconFile));
-      // Scene-specific placement (see HEAT_PUMP_SCENE_ORIGINS).
-      if (heatPumpNodeGroup) {
-        const hpOrigin = heatPumpOrigin(sceneProfileKey(layoutHref));
-        const hpTransform = `translate(${hpOrigin.x}, ${hpOrigin.y})`;
-        if (heatPumpNodeGroup.getAttribute('transform') !== hpTransform) {
-          heatPumpNodeGroup.setAttribute('transform', hpTransform);
-        }
-      }
+      this._setHeatPumpIcon(joinAsset(heatPumpIconBase(cfg.background_asset_base), heatPumpIconFile));
+      const heatPumpIconEl = this.shadowRoot.querySelector('#heat-pump-icon');
+      if (heatPumpIconEl) heatPumpIconEl.style.display = heatPumpIconVisible(cfg) ? '' : 'none';
+      // Node placement comes from _applySceneNodeOrigins (scene_node_map + defaults).
 
       this._setText('#flow-solar-power', this._formatKW(solarPower));
       this._setText('#flow-grid-power', this._formatKW(gridPower));
@@ -3575,11 +5396,12 @@
       this._setText('#flow-roof-b-voltage', `${Math.round(roofBVoltage)} V`);
       this._setText('#flow-roof-b-current', `${roofBCurrent.toFixed(1)} A`);
       this._setText('#flow-load-power', this._formatKW(loadPower));
+      this._setText('#flow-battery-label', cfg.battery_label || this._t('card.node.battery', 'Battery'));
       this._setText('#flow-heat-pump-label', cfg.heat_pump_label || this._t('card.node.heat_pump', 'Heat Pump'));
       this._setText('#flow-heat-pump-power', heatPumpConfigured ? this._formatKW(heatPumpPower) : '');
-      if (heatPumpConfigured) {
+      if (heatPumpConfigured && !this._hasUserHeatPumpLayout()) {
         const hpSceneKey = sceneProfileKey(layoutHref);
-        this._fitHeatPumpTextToViewBox(hpSceneKey, heatPumpOrigin(hpSceneKey));
+        this._fitHeatPumpTextToViewBox(hpSceneKey, resolveNodeOrigin(cfg, 'heat-pump', hpSceneKey));
       }
       this._setText('#flow-battery-power', batteryConfigured ? this._formatKW(batteryPower) : '');
       const batteryArrow = !batteryConfigured ? '' : (batteryPower > batteryMin ? '▲' : (batteryPower < -batteryMin ? '▼' : ''));
@@ -3616,7 +5438,7 @@
         this._flowLinesCache = Array.from(this.shadowRoot.querySelectorAll('.flow-line, .flow-trail-group'));
       }
       this._flowLinesCache.forEach((line) => {
-        line.classList.remove('active', 'flow-solar', 'flow-green', 'flow-broken', 'flow-amber', 'flow-reverse');
+        line.classList.remove('active', 'flow-solar', 'flow-green', 'flow-home', 'flow-grid', 'flow-broken', 'flow-vehicle', 'flow-amber', 'flow-reverse');
       });
 
       const solarPos = Math.max(0, solarPower);
@@ -3625,6 +5447,7 @@
       const gridExport = Math.max(0, -gridPower);
       const batteryCharge = Math.max(0, batteryPower);
       const batteryDischarge = Math.max(0, -batteryPower);
+      this._warnIfBatterySignLooksInverted(cfg, batteryPower, solarPower, gridPower, loadPower);
       const evDraw = evSceneActive ? Math.max(0, evPower) : 0;
       const ev1Draw = Math.max(0, ev1.power || 0);
       const ev2Draw = Math.max(0, ev2.power || 0);
@@ -3689,28 +5512,48 @@
         gridToLoadVisual = Math.min(gridImport, loadPos);
       }
 
-      this._activatePath('line-solar-load', 'flow-solar', solarToLoad, solarMin);
-      // line-grid-load: forward = grid imports to home junction; reverse = battery exports via junction to grid.
-      // Only activate one direction at a time to avoid the two calls overwriting each other's flow-reverse flag.
-      if (batteryToGrid >= Math.max(1, Math.min(gridMin, batteryMin)) && gridImportVisual < gridMin) {
-        // Battery is exporting to grid and grid is NOT simultaneously importing above threshold:
-        // show battery→junction→grid (reverse on this path)
-        this._activatePath('line-grid-load', 'flow-green', batteryToGrid, Math.max(1, Math.min(gridMin, batteryMin)), true);
-      } else {
-        // Normal grid import (or both: grid import dominates, battery export is low/zero)
-        this._activatePath('line-grid-load', 'flow-broken', gridImportVisual, gridMin);
-      }
-      const battLoadThreshold = Math.max(1, Math.min(gridMin, batteryMin));
-      this._activatePath('line-battery-load', 'flow-green', Math.max(battToLoad, batteryToGrid), battLoadThreshold);
-
       const homeTotal = solarToLoad + battToLoad + gridToLoadVisual;
-      const homeCls = this._dominantFlowClass('home', solarToLoad, battToLoad, gridToLoadVisual, 'flow-solar');
-      this._activatePath('line-junction-home-load', homeCls, homeTotal, homeMin);
+      if (resolveSceneStyle(this._config) === 'classic') {
+        // Existing cards keep the v0.3.32 routes: separate solar, battery and
+        // grid legs, with the trail carrying the colour.
+        this._activatePath('line-solar-load', 'flow-solar', solarToLoad, solarMin);
+        if (batteryToGrid >= Math.max(1, Math.min(gridMin, batteryMin)) && gridImportVisual < gridMin) {
+          this._activatePath('line-grid-load', 'flow-green', batteryToGrid, Math.max(1, Math.min(gridMin, batteryMin)), true);
+        } else {
+          this._activatePath('line-grid-load', 'flow-broken', gridImportVisual, gridMin);
+        }
+        const battLoadThreshold = Math.max(1, Math.min(gridMin, batteryMin));
+        // The battery cable also carries discharge that went to the EV or heat
+        // pump. battToLoad alone stays dark when the house load is already covered.
+        this._activatePath('line-battery-load', 'flow-green', Math.max(battToLoad + battToFlex, batteryToGrid), battLoadThreshold);
+        const homeCls = this._dominantFlowClass('home', solarToLoad, battToLoad, gridToLoadVisual, 'flow-solar');
+        this._activatePath('line-junction-home-load', homeCls, homeTotal, homeMin);
+        this._activatePath('line-solar-battery', 'flow-solar', solarToBattery, batteryMin);
+        this._activatePath('line-grid-battery', 'flow-broken', gridToBattery, batteryMin);
+        this._activatePath('line-solar-grid', 'flow-solar', solarExport, Math.max(1, gridMin));
+      } else {
+        // Photoreal example: one cable per device, flow reverses on that wire.
+        const battLoadThreshold = Math.max(1, Math.min(gridMin, batteryMin));
+        const solarOntoBoard = solarToLoad + solarToFlex + solarToBattery + solarExport;
+        this._activatePath('line-solar-load', 'flow-solar', solarOntoBoard, solarMin, true);
 
-      this._activatePath('line-solar-battery', 'flow-solar', solarToBattery, batteryMin);
-      this._activatePath('line-grid-battery', 'flow-broken', gridToBattery, batteryMin);
-      // line-solar-grid: only solar export; battery→grid is shown via line-battery-load + line-grid-load (reverse)
-      this._activatePath('line-solar-grid', 'flow-solar', solarExport, Math.max(1, gridMin));
+        const batteryOntoBoard = battToLoad + battToFlex + batteryToGrid;
+        const batteryIntoBank = solarToBattery + gridToBattery;
+        if (batteryIntoBank >= Math.max(batteryMin, batteryOntoBoard)) {
+          this._activatePath('line-battery-load', 'flow-green', batteryIntoBank, batteryMin, false);
+        } else {
+          this._activatePath('line-battery-load', 'flow-green', batteryOntoBoard, battLoadThreshold, true);
+        }
+
+        const gridExportTotal = solarExport + batteryToGrid;
+        if (gridExportTotal >= Math.max(1, gridMin) && gridImportVisual < gridMin) {
+          this._activatePath('line-grid-load', 'flow-grid', gridExportTotal, Math.max(1, gridMin), false);
+        } else {
+          this._activatePath('line-grid-load', 'flow-grid', gridImportVisual, gridMin, true);
+        }
+
+        this._activatePath('line-junction-home-load', 'flow-home', homeTotal, homeMin);
+      }
 
       // Split the combined flexDraw pool back out between EV and heat pump,
       // proportionally to how much each actually asked for.
@@ -3724,33 +5567,46 @@
       const battToHp = battToFlex * hpShareOfFlex;
       const gridToHp = gridToFlex * hpShareOfFlex;
       const hpTotal = solarToHp + battToHp + gridToHp;
-      // EV line colour, in order of precedence:
-      //  1. Solar only (battery + grid share below 5 %, left above 10 %): yellow.
-      //  2. >= 80 % renewable AND the battery contributes at least battery_min_w: green.
-      //  3. Otherwise the source-dominant colour (yellow / green / red).
-      const evRenewableShare = evTotal > 0
-        ? (solarToEv + battToEv) / evTotal
-        : 0;
-      // Hysteresis: enter below 5 % non-solar share, leave above 10 %, so a share
-      // hovering around the boundary does not flip the colour on every update.
-      const evNonSolarShare = evTotal > 0 ? (battToEv + gridToEv) / evTotal : 1;
-      const evSolarOnly = evTotal > 0 &&
-        evNonSolarShare < (this._evSolarOnlyActive ? 0.10 : 0.05);
-      this._evSolarOnlyActive = evSolarOnly;
-      const evCls = evSolarOnly
-        ? 'flow-solar'
-        : (evRenewableShare >= 0.8 && battToEv >= batteryMin)
-        ? 'flow-green'
-        : this._dominantFlowClass('ev', solarToEv, battToEv, gridToEv, 'flow-green');
       const ev1Share = evDraw > 0 ? ev1Draw / evDraw : 0;
       const ev2Share = evDraw > 0 ? ev2Draw / evDraw : 0;
-      this._activatePath('line-wallbox-ev', evCls, evTotal * ev1Share, 1);
-      this._activatePath('line-wallbox-ev2', evCls, evTotal * ev2Share, 1);
-
-      // Heat pump line is always amber/orange regardless of source mix
-      // (distinct from EV's renewable-share-based coloring, per design).
+      if (resolveSceneStyle(this._config) === 'classic') {
+        const evRenewableShare = evTotal > 0 ? (solarToEv + battToEv) / evTotal : 0;
+        const evNonSolarShare = evTotal > 0 ? (battToEv + gridToEv) / evTotal : 1;
+        const evSolarOnly = evTotal > 0 && evNonSolarShare < (this._evSolarOnlyActive ? 0.10 : 0.05);
+        this._evSolarOnlyActive = evSolarOnly;
+        const evCls = evSolarOnly
+          ? 'flow-solar'
+          : (evRenewableShare >= 0.8 && battToEv >= batteryMin)
+            ? 'flow-green'
+            : this._dominantFlowClass('ev', solarToEv, battToEv, gridToEv, 'flow-green');
+        this._activatePath('line-wallbox-ev', evCls, evTotal * ev1Share, 1);
+        this._activatePath('line-wallbox-ev2', evCls, evTotal * ev2Share, 1);
+      } else {
+        this._activatePath('line-wallbox-ev', 'flow-vehicle', evTotal * ev1Share, 1);
+        this._activatePath('line-wallbox-ev2', 'flow-vehicle', evTotal * ev2Share, 1);
+      }
       this._activatePath('line-heat-pump', 'flow-amber', hpTotal, heatPumpMin);
       this._syncFlowTrailAnimations();
+      this._updateOverlays();
+    }
+
+    _warnIfBatterySignLooksInverted(cfg, batteryPower, solarPower, gridPower, loadPower) {
+      if (this._warnedBatterySign || cfg?.battery_invert) return;
+      if (cfg?.entities?.battery_charge_power || cfg?.entities?.battery_discharge_power) return;
+      if (!cfg?.entities?.battery_power) return;
+      const batteryMin = this._flowThreshold('battery_min_w', FLOW_MIN_W);
+      const solarMin = this._flowThreshold('solar_min_w', FLOW_MIN_W);
+      const gridMin = this._flowThreshold('grid_min_w', FLOW_MIN_W);
+      const homeMin = Math.min(solarMin, gridMin, batteryMin);
+      // Positive battery power with a house load and no solar or grid means the
+      // card is reading discharge as charge. Nodes still light from the absolute
+      // wattage, while the flow lines stay dark.
+      if (!(batteryPower > batteryMin)) return;
+      if (!(loadPower > homeMin)) return;
+      if (solarPower > solarMin) return;
+      if (Math.abs(gridPower) > gridMin) return;
+      this._warnedBatterySign = true;
+      console.warn('[tesla-style-energy-flow] Battery power is positive while the house is drawing and solar and grid are idle. The card treats positive battery power as charging, so the flow lines stay off even though the nodes light up. If this sensor reports discharge as positive, set battery_invert: true. A ▲ beside the battery value means the card currently reads it as charging.');
     }
 
     _render() {
@@ -3777,12 +5633,96 @@
       this._editingPath = '';
       this._positionDrag = null;
       this._positionEditorOpen = false;
+      this._positionPortal = null;
+      this._positionRoot = null;
       // Empty so _selectedPositionScene() falls back to the user's configured
       // background — opening the editor lands on the scene they actually see.
       this._positionSceneKey = '';
-      // Stufe-1 diagnostic: overlay all flow lines (static) on the preview so
-      // path geometry can be eyeballed per scene without live energy data.
-      this._showAllPaths = false;
+      // Open with the inverter, labels, and every wire already on.
+      this._editorLayers = { nodes: true, labels: true, guides: false };
+      this._editorVisiblePaths = new Set(this._positionWiringPathIds());
+      this._selectedPathId = '';
+      this._selectedPathPoint = null;
+      this._showAllPaths = true;
+    }
+
+    disconnectedCallback() {
+      this._setCardEditorPreviewHidden(false);
+    }
+
+    _posRoot() {
+      return this.shadowRoot;
+    }
+
+    // Hide HA's live card preview column while Edit Visually is open so the
+    // editor can use the full dialog width (HA already owns the modal layer).
+    _setCardEditorPreviewHidden(hidden) {
+      if (!hidden) {
+        (this._hiddenPreviewEls || []).forEach((el) => {
+          try {
+            if (el.dataset.befPrevDisplay !== undefined) {
+              el.style.display = el.dataset.befPrevDisplay;
+              delete el.dataset.befPrevDisplay;
+            } else {
+              el.style.display = '';
+            }
+          } catch (_) { /* ignore */ }
+        });
+        this._hiddenPreviewEls = [];
+        if (this.style) {
+          this.style.width = '';
+          this.style.maxWidth = '';
+          this.style.flex = '';
+        }
+        return;
+      }
+      this._hiddenPreviewEls = this._hiddenPreviewEls || [];
+      const hideEl = (el) => {
+        if (!el || this._hiddenPreviewEls.includes(el)) return;
+        el.dataset.befPrevDisplay = el.style.display || '';
+        el.style.display = 'none';
+        this._hiddenPreviewEls.push(el);
+      };
+      const looksLikePreview = (el) => {
+        if (!el || el === this || el.contains?.(this)) return false;
+        const tag = String(el.localName || '').toLowerCase();
+        const cls = String(el.className?.baseVal || el.className || '');
+        if (tag.includes('preview')) return true;
+        if (/\belement-preview\b|\bcard-preview\b|\bpreview\b/i.test(cls)) return true;
+        if (el.getAttribute?.('slot') === 'preview') return true;
+        return false;
+      };
+      let node = this;
+      for (let depth = 0; depth < 16 && node; depth++) {
+        const parent = node.parentElement;
+        const root = node.getRootNode?.();
+        const host = root && root !== document && root.host ? root.host : null;
+        if (parent) {
+          Array.from(parent.children).forEach((child) => {
+            if (looksLikePreview(child)) hideEl(child);
+          });
+          if (parent.shadowRoot) {
+            parent.shadowRoot.querySelectorAll('*').forEach((el) => {
+              if (looksLikePreview(el)) hideEl(el);
+            });
+          }
+        }
+        if (host && host !== node) {
+          if (host.shadowRoot) {
+            host.shadowRoot.querySelectorAll('*').forEach((el) => {
+              if (looksLikePreview(el)) hideEl(el);
+            });
+          }
+          node = host;
+        } else {
+          node = parent;
+        }
+      }
+      if (this.style) {
+        this.style.width = '100%';
+        this.style.maxWidth = '100%';
+        this.style.flex = '1 1 auto';
+      }
     }
 
     setConfig(config) {
@@ -3794,7 +5734,7 @@
       ) {
         incoming.language = this._config.language;
       }
-      const nextConfig = deepMerge(DEFAULT_CONFIG, incoming);
+      const nextConfig = normalizeCardConfig(deepMerge(DEFAULT_CONFIG, incoming), incoming);
       const nextSignature = JSON.stringify(nextConfig);
       if (nextSignature === this._configSignature) return;
       this._config = nextConfig;
@@ -3840,11 +5780,28 @@
     }
 
     _emitConfig() {
+      let config;
+      try {
+        config = JSON.parse(JSON.stringify(this._config));
+      } catch (err) {
+        config = this._config;
+      }
+      if (!config.type) config.type = `custom:${CARD_TYPE}`;
       this.dispatchEvent(new CustomEvent('config-changed', {
-        detail: { config: this._config },
+        detail: { config },
         bubbles: true,
         composed: true
       }));
+    }
+
+    // Do NOT call lovelace/config/save here. That races the open dashboard
+    // editor and triggers "Dashboard updated in another session".
+    // Push the layout into the card-editor draft; the user finishes with
+    // Update / Done / Save in Home Assistant's own UI.
+    _commitLayoutToEditor() {
+      this._flushEditorUpdate();
+      this._emitConfig();
+      return true;
     }
 
     _applyEditorValue(path, value) {
@@ -3861,7 +5818,32 @@
         cur = cur[k];
       }
       cur[keys[keys.length - 1]] = value;
-      this._config = deepMerge(DEFAULT_CONFIG, next);
+      if (path === 'layout_extras') {
+        if (value) {
+          stripIgnoredLayoutExtras(next);
+          next.layout_extras = true;
+        } else {
+          next.layout_extras = false;
+        }
+      } else if (isLayoutExtraPath(path) && next.layout_extras !== true) {
+        // First change in a new section turns the options on. Leftover v0.40
+        // values for the other sections stay dropped, so an old frame height
+        // cannot resize the card just because a wire colour was edited.
+        stripIgnoredLayoutExtras(next, path);
+        next.layout_extras = true;
+      }
+      if (path === 'scene_style') {
+        const height = Number(next.scene_frame_height);
+        if (height === 450 || height === 460) delete next.scene_frame_height;
+        const sample = String(value || '') === 'photoreal';
+        if (isStockBackgroundBase(next.background_asset_base) || usesPhotorealFolder(next)) {
+          next.background_asset_base = sample ? PHOTOREAL_BACKGROUND_BASE : STOCK_BACKGROUND_BASE;
+        }
+        if (isStockBackgroundUrl(next.background) || usesPhotorealFolder({ background: next.background })) {
+          next.background = `${next.background_asset_base || (sample ? PHOTOREAL_BACKGROUND_BASE : STOCK_BACKGROUND_BASE)}/scene_day_clear_idle.png`;
+        }
+      }
+      this._config = normalizeCardConfig(deepMerge(DEFAULT_CONFIG, next), next);
       this._configSignature = JSON.stringify(this._config);
       return path;
     }
@@ -3962,6 +5944,42 @@
         .replace(/'/g, '&#39;');
     }
 
+    _wireColorRow(label, key) {
+      const value = resolveWireColors(this._config)[key];
+      return `<label class="wire-color-row"><span>${this._escapeHtml(label)}</span><input type="color" data-path="wire_colors.${key}" data-commit="change" value="${value}"></label>`;
+    }
+
+    _nodeTapEditorRows(cfg) {
+      const extrasOn = cfg.layout_extras === true;
+      const nodes = [
+        ['solar', 'Solar'],
+        ['grid', 'Grid'],
+        ['load', 'Home'],
+        ['battery', 'Battery'],
+        ['ev', 'EV 1'],
+        ['ev2', 'EV 2'],
+        ['heat-pump', 'Heat pump']
+      ];
+      return nodes.map(([key, label]) => {
+        const configured = extrasOn ? (cfg.node_actions?.[key] || {}) : {};
+        const action = String(configured.action || configured.tap_action?.action || 'none');
+        const entity = configured.entity || configured.tap_action?.entity || '';
+        const path = configured.navigation_path || configured.tap_action?.navigation_path || '';
+        const option = (value, text) => `<option value="${value}"${action === value ? ' selected' : ''}>${text}</option>`;
+        return `
+              <label>${label} tap</label>
+              <select data-path="node_actions.${key}.action">
+                ${option('none', 'Off')}
+                ${option('more-info', 'More info')}
+                ${option('navigate', 'Navigate')}
+              </select>
+              <label>${label} more-info entity</label>
+              <input data-path="node_actions.${key}.entity" value="${this._escapeHtml(entity)}" placeholder="leave blank to use the card sensor">
+              <label>${label} page</label>
+              <input data-path="node_actions.${key}.navigation_path" value="${this._escapeHtml(path)}" placeholder="/dashboard-view">`;
+      }).join('');
+    }
+
     _editorCommitEvent(el) {
       if (el.type === 'checkbox' || el.tagName === 'SELECT') return 'change';
       return el.dataset.commit || 'input';
@@ -4027,21 +6045,41 @@
     }
 
     _sceneFlowComponentMap() {
+      const layout = layoutFor(this._config);
       const defaults = this._config.entities.heat_pump_power
-        ? SCENE_COMPONENTS_WITH_HEAT_PUMP
-        : STANDARD_SCENE_FLOW_COMPONENT_MAP;
+        ? layout.sceneFlowComponentMap
+        : layout.standardSceneFlowComponentMap;
       return deepMerge(defaults, this._config.scene_component_map || {});
     }
 
+    _positionEditorSceneList() {
+      const seen = new Set();
+      const scenes = [];
+      const push = (key) => {
+        const file = sceneFileName(key);
+        if (!file || seen.has(file)) return;
+        seen.add(file);
+        scenes.push({
+          key: file,
+          label: file.replace(/^scene_/, '').replace(/\.(png|jpe?g|webp)$/i, '').replace(/_/g, ' ')
+        });
+      };
+      Object.values(this._config.background_map || {}).forEach((value) => push(value));
+      push(this._config.background);
+      POSITION_EDITOR_SCENES.forEach((scene) => push(scene.key));
+      return scenes;
+    }
+
     _selectedPositionScene() {
-      const sceneKey = this._positionSceneKey || sceneFileName(this._config.background) || POSITION_EDITOR_SCENES[0]?.key;
-      return POSITION_EDITOR_SCENES.some((scene) => scene.key === sceneKey)
+      const scenes = this._positionEditorSceneList();
+      const sceneKey = this._positionSceneKey || sceneFileName(this._config.background) || scenes[0]?.key;
+      return scenes.some((scene) => scene.key === sceneKey)
         ? sceneKey
-        : (POSITION_EDITOR_SCENES[0]?.key || 'scene_day_clear_idle.png');
+        : (scenes[0]?.key || 'scene_day_clear_idle.png');
     }
 
     _positionSceneOptions(selectedScene) {
-      return POSITION_EDITOR_SCENES
+      return this._positionEditorSceneList()
         .map(({ key, label }) => {
           const selected = key === selectedScene ? ' selected' : '';
           return `<option value="${this._escapeHtml(key)}"${selected}>${this._escapeHtml(label)}</option>`;
@@ -4050,25 +6088,40 @@
     }
 
     _positionEditorGroups(sceneKey) {
+      const entities = this._config.entities || {};
       return POSITION_EDITOR_GROUPS.filter((group) => {
-        if (group.node === 'heat-pump' && !this._config.entities.heat_pump_power) return false;
-        if (!group.scene) return true;
-        if (group.scene === 'charging') return sceneKey.includes('charging');
-        if (group.scene === 'dual_charging') return sceneKey.includes('dual_charging');
+        if (group.node === 'heat-pump' && !entities.heat_pump_power) return false;
+        // Always offer the car slot in the editor, even on idle scenes.
+        if (group.node === 'ev') {
+          return !!(entities.ev_power || entities.ev_presence || entities.ev_battery || this._config.ev_label);
+        }
+        if (group.node === 'ev2') {
+          return !!(entities.ev2_power || entities.ev2_presence || entities.ev2_battery || this._config.ev2_label);
+        }
         return true;
       });
     }
 
+    _editorLayerOn(name) {
+      return !!(this._editorLayers && this._editorLayers[name]);
+    }
+
+    _editorPathVisible(pathId) {
+      return this._editorVisiblePaths instanceof Set && this._editorVisiblePaths.has(pathId);
+    }
+
+    _ensureEditorLayerState() {
+      if (!this._editorLayers) this._editorLayers = { nodes: true, labels: true, guides: false };
+      if (!(this._editorVisiblePaths instanceof Set)) this._editorVisiblePaths = new Set(this._positionWiringPathIds());
+    }
+
     _positionValue(sceneKey, componentKey, attr) {
-      const scene = this._sceneFlowComponentMap()[sceneKey] || {};
+      const scene = resolveSceneComponentProfile(this._sceneFlowComponentMap(), sceneKey);
       return safeNum(scene[componentKey]?.[attr], 0);
     }
 
     _positionNodeOrigin(group, sceneKey) {
-      // The heat pump moves per scene (dual-charging renders use a different
-      // camera), so the editor preview has to follow the same origin the card uses.
-      if (group.node === 'heat-pump') return heatPumpOrigin(sceneKey);
-      return POSITION_EDITOR_NODE_ORIGINS[group.node] || Object.freeze({ x: 0, y: 0 });
+      return resolveNodeOrigin(this._config, group.node, sceneKey);
     }
 
     _positionScenePoint(sceneKey, group, componentKey, xAttr = 'x', yAttr = 'y') {
@@ -4081,17 +6134,20 @@
 
     _positionPreviewBackground(sceneKey) {
       const base = this._config.background_asset_base || '/local/community/tesla-style-energy-flow/backgrounds';
-      const file = this._config.entities.heat_pump_power ? heatPumpSceneFile(sceneKey) : sceneKey;
+      const builtIn = BUILT_IN_SCENE_FILES.has(sceneKey);
+      const file = (builtIn && this._config.entities.heat_pump_power)
+        ? heatPumpSceneFile(sceneKey)
+        : sceneKey;
       return joinAsset(base, file);
     }
 
     _positionPreviewHeatPumpIcon(sceneKey) {
-      if (!this._config.entities.heat_pump_power) return '';
-      const base = this._config.background_asset_base || '/local/community/tesla-style-energy-flow/backgrounds';
+      if (!this._config.entities.heat_pump_power || !heatPumpIconVisible(this._config)) return '';
+      const base = heatPumpIconBase(this._config.background_asset_base || '/local/community/tesla-style-energy-flow/backgrounds');
       const file = sceneKey.startsWith('scene_night_') || sceneKey.includes('_rain_')
         ? 'heat_pump_icon_rain.png'
         : 'heat_pump_icon_day.png';
-      const origin = heatPumpOrigin(sceneKey);
+      const origin = resolveNodeOrigin(this._config, 'heat-pump', sceneKey);
       return `<image class="position-preview-heat-pump-icon" href="${this._escapeHtml(joinAsset(base, file))}" x="${origin.x - 35}" y="${origin.y - 54}" width="70" height="54" preserveAspectRatio="xMidYMax meet"></image>`;
     }
 
@@ -4099,18 +6155,13 @@
       return this._positionPreviewGeometry(sceneKey, group).textCenter;
     }
 
-    // Mirrors the card: text of guide-aligned nodes is centred on a vertical
-    // guide, every other node (battery value row, heat pump) keeps its own
-    // coordinates and guide direction.
+    // Preview uses the real saved coordinates so both guide ends match the
+    // live card (no forced vertical / centred rewrite).
     _positionPreviewGeometry(sceneKey, group) {
       const guideStart = this._positionScenePoint(sceneKey, group, group.guide, 'x1', 'y1');
-      const guideEndRaw = this._positionScenePoint(sceneKey, group, group.guide, 'x2', 'y2');
-      const labelRaw = this._positionScenePoint(sceneKey, group, group.label);
-      const powerRaw = this._positionScenePoint(sceneKey, group, group.power);
-      const aligned = POSITION_EDITOR_ALIGNED_NODES.has(group.node);
-      const guideEnd = aligned ? { x: guideStart.x, y: guideEndRaw.y } : guideEndRaw;
-      const label = aligned ? { ...labelRaw, x: guideStart.x } : labelRaw;
-      const power = aligned ? { ...powerRaw, x: guideStart.x } : powerRaw;
+      const guideEnd = this._positionScenePoint(sceneKey, group, group.guide, 'x2', 'y2');
+      const label = this._positionScenePoint(sceneKey, group, group.label);
+      const power = this._positionScenePoint(sceneKey, group, group.power);
       return {
         guideStart,
         guideEnd,
@@ -4121,23 +6172,56 @@
     }
 
     _positionPreviewGroup(sceneKey, group) {
+      this._ensureEditorLayerState();
       const { guideStart, guideEnd, label, power, textCenter } = this._positionPreviewGeometry(sceneKey, group);
       const title = this._escapeHtml(this._positionGroupTitle(group).toUpperCase());
       const scene = this._escapeHtml(sceneKey);
-      return `
-        <g class="position-preview-group" data-position-preview-group="${this._escapeHtml(group.node)}">
+      const showLabels = this._editorLayerOn('labels');
+      const showGuides = this._editorLayerOn('guides');
+      const gripR = this._editorHandleSize(7);
+      const guideR = this._editorHandleSize(6.5);
+      const extras = this._positionCompactExtras(group, power);
+      const extraBlock = extras.map((extra) => `
+            <text
+              class="position-preview-extra${extra.key.endsWith('-pct') ? ' is-anchor-start' : ''}"
+              data-preview-component="${this._escapeHtml(extra.key)}"
+              x="${extra.x}"
+              y="${extra.y}">${this._escapeHtml(extra.sample)}</text>`).join('');
+      const labelBlock = showLabels ? `
+          <g class="position-preview-text" data-position-node="${this._escapeHtml(group.node)}">
+            <text
+              class="position-preview-label"
+              data-drag-kind="label"
+              data-position-scene-key="${scene}"
+              data-position-node="${this._escapeHtml(group.node)}"
+              data-position-label-component="${this._escapeHtml(group.label)}"
+              data-preview-component="${this._escapeHtml(group.label)}"
+              x="${label.x}"
+              y="${label.y}">${title}</text>
+            <text
+              class="position-preview-power${(group.arrow || group.pct) ? ' is-anchor-end' : ''}"
+              data-drag-kind="power"
+              data-position-scene-key="${scene}"
+              data-position-node="${this._escapeHtml(group.node)}"
+              data-position-power-component="${this._escapeHtml(group.power)}"
+              data-preview-component="${this._escapeHtml(group.power)}"
+              x="${power.x}"
+              y="${power.y}">0.0 kW</text>
+            ${extraBlock}
+            <circle
+              class="position-text-grip"
+              data-drag-kind="text"
+              data-position-scene-key="${scene}"
+              data-position-node="${this._escapeHtml(group.node)}"
+              data-position-label-component="${this._escapeHtml(group.label)}"
+              data-position-power-component="${this._escapeHtml(group.power)}"
+              data-preview-text-grip="${this._escapeHtml(group.label)}"
+              cx="${textCenter.x}"
+              cy="${textCenter.y}"
+              r="${gripR}"></circle>
+          </g>` : '';
+      const guideBlock = showGuides ? `
           <line class="position-preview-guide" data-preview-component="${this._escapeHtml(group.guide)}" x1="${guideStart.x}" y1="${guideStart.y}" x2="${guideEnd.x}" y2="${guideEnd.y}"></line>
-          <g
-            class="position-preview-text"
-            data-drag-kind="text"
-            data-position-scene-key="${scene}"
-            data-position-node="${this._escapeHtml(group.node)}"
-            data-position-label-component="${this._escapeHtml(group.label)}"
-            data-position-power-component="${this._escapeHtml(group.power)}">
-            <text class="position-preview-label" data-preview-component="${this._escapeHtml(group.label)}" x="${label.x}" y="${label.y}">${title}</text>
-            <text class="position-preview-power" data-preview-component="${this._escapeHtml(group.power)}" x="${power.x}" y="${power.y}">0.0 kW</text>
-            <circle class="position-text-grip" data-preview-text-grip="${this._escapeHtml(group.label)}" cx="${textCenter.x}" cy="${textCenter.y}" r="8"></circle>
-          </g>
           <circle
             class="position-guide-handle"
             data-drag-kind="guide"
@@ -4147,7 +6231,7 @@
             data-position-endpoint="1"
             cx="${guideStart.x}"
             cy="${guideStart.y}"
-            r="7"></circle>
+            r="${guideR}"></circle>
           <circle
             class="position-guide-handle"
             data-drag-kind="guide"
@@ -4157,22 +6241,118 @@
             data-position-endpoint="2"
             cx="${guideEnd.x}"
             cy="${guideEnd.y}"
-            r="7"></circle>
+            r="${guideR}"></circle>` : '';
+      return `
+        <g class="position-preview-group" data-position-preview-group="${this._escapeHtml(group.node)}">
+          ${guideBlock}
+          ${labelBlock}
         </g>
       `;
     }
 
+    _ensureEditorCamera() {
+      if (!this._editorCamera) {
+        this._editorCamera = { scale: 1.35, cx: 300, cy: 230 };
+      }
+      const cam = this._editorCamera;
+      cam.scale = clamp(safeNum(cam.scale, 1.35), 1, 5);
+      cam.cx = clamp(safeNum(cam.cx, 300), 0, 600);
+      cam.cy = clamp(safeNum(cam.cy, 230), 0, 460);
+      return cam;
+    }
+
+    _editorViewBoxRect() {
+      const cam = this._ensureEditorCamera();
+      const width = 600 / cam.scale;
+      const height = 460 / cam.scale;
+      return {
+        x: cam.cx - width / 2,
+        y: cam.cy - height / 2,
+        width,
+        height
+      };
+    }
+
+    _editorHandleSize(base) {
+      // Keep handles roughly constant on screen while the viewBox zooms.
+      const scale = this._ensureEditorCamera().scale;
+      return Math.max(2.2, Number((base / scale).toFixed(2)));
+    }
+
+    _syncEditorHandleSizes(svg) {
+      if (!svg) return;
+      const pathR = this._editorHandleSize(7);
+      const pathHit = this._editorHandleSize(12);
+      const nodeR = this._editorHandleSize(10);
+      const invR = this._editorHandleSize(11);
+      const guideR = this._editorHandleSize(6.5);
+      const gripR = this._editorHandleSize(7);
+      const fontPx = this._editorHandleSize(9);
+      svg.querySelectorAll('.position-path-handle').forEach((el) => el.setAttribute('r', String(pathR)));
+      svg.querySelectorAll('.position-path-handle-hit').forEach((el) => el.setAttribute('r', String(pathHit)));
+      svg.querySelectorAll('.position-node-handle:not(.position-inverter-handle)').forEach((el) => el.setAttribute('r', String(nodeR)));
+      svg.querySelectorAll('.position-inverter-handle').forEach((el) => el.setAttribute('r', String(invR)));
+      svg.querySelectorAll('.position-guide-handle').forEach((el) => el.setAttribute('r', String(guideR)));
+      svg.querySelectorAll('.position-text-grip').forEach((el) => el.setAttribute('r', String(gripR)));
+      svg.querySelectorAll('.position-path-point-index').forEach((el) => {
+        el.setAttribute('font-size', String(fontPx));
+      });
+    }
+
+    _applyEditorCamera() {
+      const svg = this._posRoot()?.querySelector?.('svg[data-position-preview-svg]');
+      if (!svg) return;
+      const vb = this._editorViewBoxRect();
+      svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.width} ${vb.height}`);
+      this._syncEditorHandleSizes(svg);
+      const label = this._posRoot().querySelector('[data-zoom-label]');
+      if (label) label.textContent = `${Math.round(this._ensureEditorCamera().scale * 100)}%`;
+    }
+
+    _zoomEditorAt(clientX, clientY, factor) {
+      const svg = this._posRoot()?.querySelector?.('svg[data-position-preview-svg]');
+      if (!svg) return;
+      const cam = this._ensureEditorCamera();
+      const before = this._positionPointerPoint({ clientX, clientY }, svg);
+      cam.scale = clamp(cam.scale * factor, 1, 5);
+      this._applyEditorCamera();
+      const after = this._positionPointerPoint({ clientX, clientY }, svg);
+      cam.cx = clamp(cam.cx + (before.x - after.x), 0, 600);
+      cam.cy = clamp(cam.cy + (before.y - after.y), 0, 460);
+      this._applyEditorCamera();
+    }
+
+    _resetEditorCamera() {
+      this._editorCamera = { scale: 1.35, cx: 300, cy: 230 };
+      this._applyEditorCamera();
+    }
+
     _positionPreviewSvg(sceneKey) {
+      this._ensureEditorLayerState();
       const background = this._escapeHtml(this._positionPreviewBackground(sceneKey));
+      const imageFit = backgroundPreserveAspectRatio(this._config.background_fit);
+      const vb = this._editorViewBoxRect();
+      const zoomPct = Math.round(this._ensureEditorCamera().scale * 100);
       return `
-        <div class="position-preview-frame">
-          <svg class="position-preview-svg" data-position-preview-svg data-position-scene-key="${this._escapeHtml(sceneKey)}" viewBox="0 0 600 460" preserveAspectRatio="xMidYMid meet">
-            <image class="position-preview-image" href="${background}" x="0" y="0" width="600" height="460" preserveAspectRatio="xMidYMid slice"></image>
-            <rect class="position-preview-dim" x="0" y="0" width="600" height="460"></rect>
-            ${this._positionPreviewHeatPumpIcon(sceneKey)}
-            ${this._showAllPaths ? this._positionPreviewFlowPaths(sceneKey) : ''}
-            ${this._positionEditorGroups(sceneKey).map((group) => this._positionPreviewGroup(sceneKey, group)).join('')}
-          </svg>
+        <div class="position-preview-shell">
+          <div class="position-zoom-bar">
+            <button type="button" data-zoom-out title="Zoom out">−</button>
+            <span class="position-zoom-label" data-zoom-label>${zoomPct}%</span>
+            <button type="button" data-zoom-in title="Zoom in">+</button>
+            <button type="button" data-zoom-reset title="Reset view">Reset</button>
+            <span class="position-zoom-hint">Scroll to zoom · drag empty space to pan</span>
+          </div>
+          <div class="position-preview-frame">
+            <svg class="position-preview-svg" data-position-preview-svg data-position-scene-key="${this._escapeHtml(sceneKey)}" viewBox="${vb.x} ${vb.y} ${vb.width} ${vb.height}" preserveAspectRatio="xMidYMid meet">
+              <image class="position-preview-image" href="${background}" x="0" y="0" width="600" height="460" preserveAspectRatio="${imageFit}"></image>
+              <rect class="position-preview-dim" x="0" y="0" width="600" height="460"></rect>
+              ${this._positionPreviewHeatPumpIcon(sceneKey)}
+              ${this._positionPreviewFlowPaths(sceneKey)}
+              ${this._positionEditorGroups(sceneKey).map((group) => this._positionPreviewGroup(sceneKey, group)).join('')}
+              ${this._positionPreviewInverterNode(sceneKey)}
+              ${this._positionPreviewPathHandles(sceneKey)}
+            </svg>
+          </div>
         </div>
       `;
     }
@@ -4182,18 +6362,131 @@
     // can be verified without live data. pointer-events:none keeps the label
     // drag grips usable, and the paths render before the groups so grips stay
     // on top. Path resolution mirrors the card's _initialPathProfile exactly.
+    _positionPathProfile(sceneKey) {
+      return resolveScenePathProfile(this._config, sceneKey);
+    }
+
+    _hasEv2Configured() {
+      const entities = (this._config && this._config.entities) || {};
+      return !!(entities.ev2_power || entities.ev2_presence || entities.ev2_battery || entities.ev2_charge_switch || this._config.ev2_label);
+    }
+
+    _positionWiringPathIds() {
+      const ids = WIRING_PATH_IDS.filter((pathId) => {
+        if (pathId === 'line-wallbox-ev2' && !this._hasEv2Configured()) return false;
+        return true;
+      });
+      // The original house still draws the separate solar, battery and grid legs.
+      if (resolveSceneStyle(this._config) === 'classic') {
+        ids.push('line-solar-grid', 'line-solar-battery', 'line-grid-battery');
+      }
+      return ids;
+    }
+
+    _wireHubLinked(pathId) {
+      const links = {
+        ...DEFAULT_WIRE_HUB_LINKS,
+        ...((this._config && this._config.wire_hub_links) || {})
+      };
+      return !!links[pathId];
+    }
+
+    _wirePointDisplayIndex(pathId, handleIndex) {
+      // Hub-linked: 0,1,2… (0 = inverter). Free wire: 1,2,3… (no point 0).
+      return this._wireHubLinked(pathId) ? handleIndex : handleIndex + 1;
+    }
+
+    _setWireHubLinked(sceneKey, pathId, linked) {
+      const nextLinks = {
+        ...DEFAULT_WIRE_HUB_LINKS,
+        ...((this._config && this._config.wire_hub_links) || {}),
+        [pathId]: !!linked
+      };
+      this._applyEditorValue('wire_hub_links', nextLinks);
+      const points = this._pathPointsForEdit(sceneKey, pathId);
+      const hub = resolveNodeOrigin(this._config, 'inverter', sceneKey);
+      if (linked) {
+        if (!points.length) {
+          points.push({ x: hub.x, y: hub.y }, { x: hub.x + 24, y: hub.y + 24 });
+        } else if (Math.hypot(points[0].x - hub.x, points[0].y - hub.y) > 8) {
+          points.unshift({ x: hub.x, y: hub.y });
+        } else {
+          points[0] = { x: hub.x, y: hub.y };
+        }
+        this._queueScenePathD(sceneKey, pathId, rebuildPolylineD(points));
+      } else if (points.length >= 3) {
+        // Drop point 0 (hub) so the free wire starts at what was point 1.
+        points.shift();
+        this._queueScenePathD(sceneKey, pathId, rebuildPolylineD(points));
+      }
+      this._emitConfig();
+      this._render();
+    }
+
+    _positionPreviewInverterNode(sceneKey) {
+      this._ensureEditorLayerState();
+      if (!this._editorLayerOn('nodes')) return '';
+      const origin = resolveNodeOrigin(this._config, 'inverter', sceneKey);
+      const scene = this._escapeHtml(sceneKey);
+      const r = this._editorHandleSize(11);
+      return `
+        <g class="position-preview-group" data-position-preview-group="inverter">
+          <circle
+            class="position-node-handle position-inverter-handle"
+            data-drag-kind="node"
+            data-position-scene-key="${scene}"
+            data-position-node="inverter"
+            cx="${origin.x}"
+            cy="${origin.y}"
+            r="${r}"></circle>
+          <text class="position-node-caption" x="${origin.x}" y="${origin.y - this._editorHandleSize(16)}">INVERTER</text>
+        </g>`;
+    }
+
     _positionPreviewFlowPaths(sceneKey) {
-      const configProfile = profileFromConfigPaths(this._config.paths);
-      const defaults = this._config.entities.heat_pump_power
-        ? SCENE_FLOW_PATH_MAP
-        : STANDARD_SCENE_FLOW_PATH_MAP;
-      const sceneProfile = deepMerge(defaults, this._config.scene_path_map || {})[sceneKey];
-      const profile = sceneProfile ? { ...configProfile, ...sceneProfile } : configProfile;
-      return Object.entries(FLOW_PATH_KEYS).map(([pathId, configKey]) => {
+      this._ensureEditorLayerState();
+      const profile = this._positionPathProfile(sceneKey);
+      return this._positionWiringPathIds().map((pathId) => {
+        if (!this._editorPathVisible(pathId)) return '';
+        const configKey = FLOW_PATH_KEYS[pathId];
         const d = profile[pathId] || DEFAULT_CONFIG.paths[configKey];
         if (!d) return '';
         const colourClass = PREVIEW_FLOW_COLOURS[pathId] || 'flow-home';
-        return `<path class="position-preview-flow ${colourClass}" d="${this._escapeHtml(d)}"></path>`;
+        const active = this._selectedPathId === pathId ? ' is-selected-path' : '';
+        return `
+          <g class="position-preview-flow-group${active}" data-preview-path-id="${this._escapeHtml(pathId)}">
+            <path class="position-preview-flow ${colourClass}" data-preview-path="${this._escapeHtml(pathId)}" d="${this._escapeHtml(d)}"></path>
+          </g>`;
+      }).join('');
+    }
+
+    _positionPreviewPathHandles(sceneKey) {
+      this._ensureEditorLayerState();
+      const profile = this._positionPathProfile(sceneKey);
+      const scene = this._escapeHtml(sceneKey);
+      return this._positionWiringPathIds().map((pathId) => {
+        if (!this._editorPathVisible(pathId)) return '';
+        const configKey = FLOW_PATH_KEYS[pathId];
+        const d = profile[pathId] || DEFAULT_CONFIG.paths[configKey];
+        if (!d) return '';
+        const { handles } = parsePathHandles(d);
+        const pathR = this._editorHandleSize(7);
+        const pathHit = this._editorHandleSize(12);
+        const fontPx = this._editorHandleSize(9);
+        return handles.map((handle, index) => {
+          const selected = this._selectedPathId === pathId && this._selectedPathPoint === index;
+          return `
+          <g
+            class="position-path-handle-group${selected ? ' is-selected-point' : ''}"
+            data-drag-kind="path"
+            data-position-scene-key="${scene}"
+            data-position-path-id="${this._escapeHtml(pathId)}"
+            data-position-path-point="${index}">
+            <circle class="position-path-handle-hit" cx="${handle.x}" cy="${handle.y}" r="${pathHit}"></circle>
+            <circle class="position-path-handle" cx="${handle.x}" cy="${handle.y}" r="${pathR}"></circle>
+            <text class="position-path-point-index" x="${handle.x}" y="${handle.y + fontPx * 0.45}" font-size="${fontPx}">${this._wirePointDisplayIndex(pathId, index)}</text>
+          </g>`;
+        }).join('');
       }).join('');
     }
 
@@ -4239,7 +6532,68 @@
       `;
     }
 
+    _positionLegend(sceneKey) {
+      this._ensureEditorLayerState();
+      const layers = this._editorLayers;
+      const pathRows = this._positionWiringPathIds().map((pathId) => {
+        const checked = this._editorPathVisible(pathId) ? ' checked' : '';
+        const hubLinked = this._wireHubLinked(pathId) ? ' checked' : '';
+        const selected = this._selectedPathId === pathId ? ' is-active' : '';
+        const colour = PREVIEW_FLOW_COLOURS[pathId] || 'flow-home';
+        const label = FLOW_PATH_LABELS[pathId] || pathId;
+        const profile = this._positionPathProfile(sceneKey);
+        const d = profile[pathId] || DEFAULT_CONFIG.paths[FLOW_PATH_KEYS[pathId]] || '';
+        const count = d ? parsePathHandles(d).handles.length : 0;
+        return `
+          <div class="position-legend-path${selected}" title="${count} points">
+            <label class="position-legend-path-show">
+              <input type="checkbox" data-path-layer="${this._escapeHtml(pathId)}"${checked}>
+              <span class="position-legend-swatch ${colour}"></span>
+              <span class="position-legend-label">${this._escapeHtml(label)}</span>
+            </label>
+            <label class="position-legend-hub" title="Lock first point to the inverter hub">
+              <input type="checkbox" data-path-hub="${this._escapeHtml(pathId)}"${hubLinked}>
+            </label>
+            <button type="button" class="position-legend-focus" data-focus-path="${this._escapeHtml(pathId)}" title="Show only this wire">Only</button>
+          </div>`;
+      }).join('');
+      const canEditPoints = !!this._selectedPathId && this._editorPathVisible(this._selectedPathId);
+      const pointLabel = (this._selectedPathPoint == null || !this._selectedPathId)
+        ? ''
+        : ` · pt ${this._wirePointDisplayIndex(this._selectedPathId, this._selectedPathPoint)}`;
+      return `
+        <div class="position-legend">
+          <div class="position-legend-section position-legend-layers">
+            <label class="position-legend-item" title="Inverter node"><input type="checkbox" data-layer-toggle="nodes"${layers.nodes ? ' checked' : ''}><span class="position-legend-swatch swatch-node"></span>Node</label>
+            <label class="position-legend-item" title="Name and kW labels"><input type="checkbox" data-layer-toggle="labels"${layers.labels ? ' checked' : ''}><span class="position-legend-swatch swatch-label"></span>Labels</label>
+            <label class="position-legend-item" title="Guide lines"><input type="checkbox" data-layer-toggle="guides"${layers.guides ? ' checked' : ''}><span class="position-legend-swatch swatch-guide"></span>Guides</label>
+          </div>
+          <div class="position-legend-section">
+            <div class="position-legend-wire-head">
+              <span class="position-legend-subtitle">Wires</span>
+              <span class="position-legend-hub-col" title="Tick to lock the first point on the inverter">Hub</span>
+              <span class="position-legend-actions">
+                <button type="button" data-paths-none>None</button>
+                <button type="button" data-paths-all>All</button>
+              </span>
+            </div>
+            ${pathRows}
+          </div>
+          <div class="position-legend-section position-point-tools">
+            <div class="position-legend-subtitle">Points${this._escapeHtml(pointLabel)}</div>
+            <div class="position-legend-actions">
+              <button type="button" data-add-path-point ${canEditPoints ? '' : 'disabled'}>Add</button>
+              <button type="button" data-remove-path-point ${canEditPoints && this._selectedPathPoint != null ? '' : 'disabled'}>Remove</button>
+            </div>
+          </div>
+          <div class="position-legend-section">
+            <button type="button" class="position-save-layout" data-save-layout>Apply layout</button>
+          </div>
+        </div>`;
+    }
+
     _positionEditorControls(options = {}) {
+      this._ensureEditorLayerState();
       const selectedScene = this._selectedPositionScene();
       const modalClass = options.modal ? ' position-groups-modal' : '';
       return `
@@ -4256,48 +6610,400 @@
             ${this._t('editor.position_copy_button', 'Apply')}
           </button>
         </div>
-        <div class="position-testpaths-row">
-          <button type="button" class="position-testpaths-button${this._showAllPaths ? ' is-active' : ''}" data-toggle-all-paths aria-pressed="${this._showAllPaths ? 'true' : 'false'}">
-            ${this._showAllPaths
-              ? this._t('editor.position_hide_paths', 'Hide flow paths')
-              : this._t('editor.position_show_paths', 'Show all flow paths')}
-          </button>
-          <span class="position-testpaths-hint">${this._t('editor.position_paths_hint', 'Static overlay of every flow line for this scene — check each line reaches its nodes.')}</span>
+        <div class="position-editor-layout">
+          ${this._positionLegend(selectedScene)}
+          ${this._positionPreviewSvg(selectedScene)}
         </div>
-        ${this._positionPreviewSvg(selectedScene)}
-        <div class="position-groups${modalClass}">
-          ${this._positionEditorGroups(selectedScene).map((group) => this._positionGroupRows(selectedScene, group)).join('')}
-        </div>
+        <details class="position-numeric-details" data-key="position-numeric">
+          <summary>Numeric X/Y fields (optional)</summary>
+          <div class="position-groups${modalClass}">
+            ${this._positionEditorGroups(selectedScene).map((group) => this._positionGroupRows(selectedScene, group)).join('')}
+          </div>
+        </details>
       `;
     }
 
     _positionEditorModal() {
-      if (!this._positionEditorOpen) return '';
-      return `
-        <div class="position-editor-modal" data-position-editor-modal>
-          <div class="position-editor-panel">
-            <div class="position-editor-header">
-              <div>
-                <div class="position-editor-kicker">${this._t('editor.position_modal_kicker', 'Scene positions')}</div>
-                <div class="position-editor-title-row">
-                  <h3>${this._t('editor.position_modal_title', 'Edit visually')}</h3>
-                  <button type="button" class="position-close-button" data-close-position-editor aria-label="${this._t('editor.position_close_button', 'Close')}">${this._t('editor.position_close_button', 'Close')}</button>
-                </div>
-              </div>
+      // Edit Visually is a dedicated full-column view now (_renderPositionEditorOnly).
+      return '';
+    }
+
+    _renderPositionEditorOnly(openDetailKeys) {
+      this.shadowRoot.innerHTML = `
+        <style>
+          :host {
+            display: block;
+            width: 100% !important;
+            max-width: none !important;
+            min-height: min(78vh, 900px);
+            box-sizing: border-box;
+            ${wireColorVars(this._config)};
+          }
+          .position-editor-solo {
+            display: grid;
+            grid-template-rows: auto minmax(0, 1fr);
+            gap: 8px;
+            min-height: min(78vh, 900px);
+            height: 100%;
+            padding: 4px 2px 8px;
+            box-sizing: border-box;
+            background: #0b1120;
+            color: var(--primary-text-color, #e2e8f0);
+          }
+          .position-editor-header h3 { margin: 0; font-size: 18px; }
+          .position-editor-title-row {
+            display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+          }
+          .position-editor-kicker {
+            font-size: 11px; color: var(--secondary-text-color);
+            letter-spacing: 0.08em; text-transform: uppercase;
+          }
+          .position-close-button {
+            border: 1px solid rgba(255,255,255,0.16);
+            background: rgba(14,165,233,0.18);
+            color: inherit; border-radius: 8px; padding: 9px 12px;
+            cursor: pointer; font-size: 12px; font-weight: 700;
+          }
+          .position-editor-workspace {
+            display: grid;
+            grid-template-rows: auto auto minmax(0, 1fr) auto;
+            gap: 8px; min-height: 0; overflow: hidden;
+          }
+          .position-editor-layout {
+            display: grid;
+            grid-template-columns: minmax(200px, 280px) minmax(0, 1fr);
+            gap: 10px; min-height: 0; height: 100%;
+          }
+          @media (max-width: 900px) {
+            .position-editor-layout { grid-template-columns: 1fr; }
+          }
+          label { font-size: 12px; color: var(--secondary-text-color); display: block; margin-bottom: 4px; }
+          select, input, button {
+            font: inherit; color: inherit;
+          }
+          select, input {
+            width: 100%; padding: 8px; border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.14);
+            background: rgba(17,24,39,0.55); box-sizing: border-box;
+          }
+          .position-copy-row {
+            display: flex; align-items: center; gap: 8px; margin: 6px 0; flex-wrap: wrap;
+          }
+          .position-copy-row label { margin: 0; }
+          .position-copy-row select { flex: 1 1 160px; }
+          .position-copy-row button, .position-legend button, .position-zoom-bar button {
+            border: 1px solid rgba(148,163,184,0.4);
+            background: rgba(30,41,59,0.95); color: #e2e8f0;
+            border-radius: 6px; padding: 6px 10px; cursor: pointer; font-size: 12px;
+          }
+          .position-legend {
+            border: 1px solid rgba(148,163,184,0.28); border-radius: 10px;
+            background: rgba(15,23,42,0.72); padding: 10px;
+            display: grid; gap: 10px; max-height: min(70vh, 720px); overflow: auto;
+          }
+          .position-legend-title { font-weight: 700; font-size: 13px; }
+          .position-legend-subtitle { font-weight: 650; font-size: 12px; margin-bottom: 6px; }
+          .position-legend-hint { font-size: 11px; opacity: 0.72; line-height: 1.35; }
+          .position-legend-section { display: grid; gap: 2px; }
+          .position-legend-layers { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+          .position-legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+          .position-legend input[type="checkbox"] { width: 15px; height: 15px; padding: 0; margin: 0; }
+          .position-legend-wire-head {
+            display: grid; grid-template-columns: 1fr 36px auto; align-items: center; gap: 6px;
+          }
+          .position-legend-hub-col { font-size: 10px; text-transform: uppercase; opacity: 0.7; text-align: center; }
+          .position-legend-path {
+            display: grid; grid-template-columns: minmax(0, 1fr) 36px auto;
+            gap: 6px; align-items: center; padding: 2px 0; font-size: 12px;
+          }
+          .position-legend-path.is-active { background: rgba(56,189,248,0.14); border-radius: 6px; }
+          .position-legend-path-show { display: flex; align-items: center; gap: 6px; min-width: 0; }
+          .position-legend-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+          .position-legend-hub { display: flex; justify-content: center; }
+          .position-legend-swatch { width: 10px; height: 10px; border-radius: 999px; display: inline-block; }
+          .position-legend-swatch.swatch-node { background: #facc15; }
+          .position-legend-swatch.swatch-label { background: #22c55e; }
+          .position-legend-swatch.swatch-guide { background: #38bdf8; }
+          .position-legend-swatch.flow-solar { background: var(--wire-solar); }
+          .position-legend-swatch.flow-grid { background: var(--wire-grid); }
+          .position-legend-swatch.flow-green { background: var(--wire-battery); }
+          .position-legend-swatch.flow-home { background: var(--wire-home); }
+          .position-legend-swatch.flow-vehicle { background: var(--wire-vehicle); }
+          .position-legend-swatch.flow-amber { background: var(--wire-heat); }
+          .position-preview-shell {
+            display: grid; grid-template-rows: auto minmax(0, 1fr);
+            gap: 8px; min-height: 0; height: 100%;
+          }
+          .position-zoom-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+          .position-zoom-label { min-width: 48px; text-align: center; font-size: 12px; font-weight: 700; }
+          .position-zoom-hint { font-size: 11px; opacity: 0.65; }
+          .position-preview-frame {
+            border: 1px solid rgba(255,255,255,0.12); border-radius: 8px;
+            overflow: hidden; background: #020617; width: 100%; height: 100%;
+            min-height: min(60vh, 640px); display: flex;
+          }
+          .position-preview-svg {
+            display: block; width: 100%; height: 100%;
+            touch-action: none; user-select: none; cursor: grab;
+          }
+          .position-preview-svg.is-panning, .position-preview-svg.is-dragging { cursor: grabbing; }
+          .position-preview-dim { fill: #020817; opacity: 0.42; }
+          .position-preview-label, .position-preview-power, .position-preview-extra {
+            fill: #f8fafc; font-size: 14px; font-weight: 700;
+            text-anchor: middle;
+            paint-order: stroke; stroke: rgba(2,6,23,0.8); stroke-width: 3px;
+          }
+          .position-preview-power.is-anchor-end { text-anchor: end; }
+          .position-preview-extra.is-anchor-start { text-anchor: start; }
+          .position-preview-flow { fill: none; stroke-width: 2.5; opacity: 0.9; }
+          .position-preview-flow.flow-solar { stroke: var(--wire-solar); }
+          .position-preview-flow.flow-grid { stroke: var(--wire-grid); }
+          .position-preview-flow.flow-green { stroke: var(--wire-battery); }
+          .position-preview-flow.flow-home { stroke: var(--wire-home); }
+          .position-preview-flow.flow-vehicle { stroke: var(--wire-vehicle); }
+          .position-preview-flow.flow-amber { stroke: var(--wire-heat); }
+          .position-node-handle { fill: #facc15; stroke: #0f172a; stroke-width: 2; }
+          .position-path-handle { fill: #f87171; stroke: #0f172a; stroke-width: 2; }
+          .position-preview-guide {
+            stroke: #7dd3fc;
+            stroke-width: 2;
+            stroke-linecap: round;
+            pointer-events: none;
+          }
+          .position-guide-handle { fill: #38bdf8; stroke: #0f172a; stroke-width: 2; }
+          .position-text-grip { fill: #a3e635; stroke: #0f172a; stroke-width: 2; }
+          .position-numeric-details {
+            border: 1px solid rgba(148,163,184,0.25); border-radius: 8px;
+            padding: 4px 8px; overflow: auto; max-height: 22vh;
+          }
+          .position-numeric-details summary { cursor: pointer; font-size: 12px; opacity: 0.85; }
+          .position-save-layout {
+            border: 1px solid rgba(56,189,248,0.45);
+            background: rgba(56,189,248,0.18); color: inherit;
+            border-radius: 8px; padding: 10px 12px; cursor: pointer; font-weight: 700;
+          }
+        </style>
+        <div class="position-editor-solo" data-position-editor-modal>
+          <div class="position-editor-header">
+            <div class="position-editor-kicker">${this._t('editor.position_modal_kicker', 'Scene positions')}</div>
+            <div class="position-editor-title-row">
+              <h3>${this._t('editor.position_modal_title', 'Edit visually')}</h3>
+              <button type="button" class="position-close-button" data-close-position-editor>${this._t('editor.position_close_button', 'Close')}</button>
             </div>
-            <div class="position-editor-workspace">
-              ${this._positionEditorControls({ modal: true })}
-            </div>
+          </div>
+          <div class="position-editor-workspace">
+            ${this._positionEditorControls({ modal: true })}
           </div>
         </div>
       `;
+      this.shadowRoot.querySelectorAll('details[data-key]').forEach((d) => {
+        if (openDetailKeys.has(d.dataset.key)) d.open = true;
+      });
+      this._bindPositionEditorDom();
+      // HA sometimes mounts the preview after us — retry hide.
+      requestAnimationFrame(() => this._setCardEditorPreviewHidden(true));
+      setTimeout(() => this._setCardEditorPreviewHidden(true), 80);
+      setTimeout(() => this._setCardEditorPreviewHidden(true), 250);
+      this._lastRenderedHass = this._hass;
+      this._pendingEditorRender = false;
+    }
+
+    _bindPositionEditorDom() {
+      this.shadowRoot.querySelectorAll('button[data-close-position-editor]').forEach((button) => {
+        button.addEventListener('click', () => {
+          this._flushEditorUpdate();
+          this._positionEditorOpen = false;
+          this._setCardEditorPreviewHidden(false);
+          this._render();
+        });
+      });
+
+      this.shadowRoot.querySelectorAll('button[data-copy-positions]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const target = button.dataset.positionTarget;
+          const sourceSelect = button.parentElement?.querySelector('select[data-position-copy-source]');
+          const source = sourceSelect?.value;
+          if (!source || !target || source === target) return;
+          this._copyScenePositions(source, target);
+          this._render();
+        });
+      });
+
+      this.shadowRoot.querySelectorAll('input[data-layer-toggle]').forEach((input) => {
+        input.addEventListener('change', () => {
+          this._ensureEditorLayerState();
+          this._editorLayers[input.dataset.layerToggle] = !!input.checked;
+          this._render();
+        });
+      });
+
+      this.shadowRoot.querySelectorAll('input[data-path-layer]').forEach((input) => {
+        input.addEventListener('change', () => {
+          this._ensureEditorLayerState();
+          const pathId = input.dataset.pathLayer;
+          if (input.checked) this._editorVisiblePaths.add(pathId);
+          else this._editorVisiblePaths.delete(pathId);
+          if (input.checked) this._selectedPathId = pathId;
+          this._render();
+        });
+      });
+
+      this.shadowRoot.querySelectorAll('input[data-path-hub]').forEach((input) => {
+        input.addEventListener('change', () => {
+          const pathId = input.dataset.pathHub;
+          if (!pathId) return;
+          this._selectedPathId = pathId;
+          this._setWireHubLinked(this._selectedPositionScene(), pathId, !!input.checked);
+        });
+      });
+
+      this.shadowRoot.querySelectorAll('button[data-focus-path]').forEach((button) => {
+        button.addEventListener('click', () => {
+          this._ensureEditorLayerState();
+          const pathId = button.dataset.focusPath;
+          this._editorVisiblePaths = new Set([pathId]);
+          this._selectedPathId = pathId;
+          this._selectedPathPoint = null;
+          this._editorLayers = { nodes: true, labels: false, guides: false };
+          const points = this._pathPointsForEdit(this._selectedPositionScene(), pathId);
+          if (points.length) {
+            const xs = points.map((p) => p.x);
+            const ys = points.map((p) => p.y);
+            const minX = Math.min(...xs);
+            const maxX = Math.max(...xs);
+            const minY = Math.min(...ys);
+            const maxY = Math.max(...ys);
+            const pad = 48;
+            const span = Math.max(maxX - minX + pad * 2, maxY - minY + pad * 2, 80);
+            this._editorCamera = {
+              scale: clamp(Math.min(600 / span, 460 / span), 1.2, 4),
+              cx: (minX + maxX) / 2,
+              cy: (minY + maxY) / 2
+            };
+          }
+          this._render();
+        });
+      });
+
+      this.shadowRoot.querySelectorAll('button[data-paths-none]').forEach((button) => {
+        button.addEventListener('click', () => {
+          this._ensureEditorLayerState();
+          this._editorVisiblePaths = new Set();
+          this._selectedPathId = '';
+          this._selectedPathPoint = null;
+          this._render();
+        });
+      });
+
+      this.shadowRoot.querySelectorAll('button[data-paths-all]').forEach((button) => {
+        button.addEventListener('click', () => {
+          this._ensureEditorLayerState();
+          this._editorVisiblePaths = new Set(this._positionWiringPathIds());
+          this._render();
+        });
+      });
+
+      this.shadowRoot.querySelectorAll('button[data-add-path-point]').forEach((button) => {
+        button.addEventListener('click', () => {
+          this._addPathPoint(this._selectedPositionScene());
+        });
+      });
+
+      this.shadowRoot.querySelectorAll('button[data-remove-path-point]').forEach((button) => {
+        button.addEventListener('click', () => {
+          this._removePathPoint(this._selectedPositionScene());
+        });
+      });
+
+      this.shadowRoot.querySelectorAll('button[data-save-layout]').forEach((button) => {
+        button.addEventListener('click', () => {
+          this._commitLayoutToEditor();
+          button.textContent = 'Applied — click Update, then Done';
+          setTimeout(() => {
+            if (button.isConnected) button.textContent = 'Apply layout to card';
+          }, 2500);
+        });
+      });
+
+      this.shadowRoot.querySelectorAll('select[data-position-scene]').forEach((positionSceneSelect) => {
+        positionSceneSelect.addEventListener('focus', () => {
+          this._editingPath = 'position-scene';
+        });
+        positionSceneSelect.addEventListener('change', () => {
+          this._flushEditorUpdate();
+          this._positionSceneKey = positionSceneSelect.value;
+          this._editingPath = '';
+          this._render();
+        });
+        positionSceneSelect.addEventListener('blur', () => {
+          this._editingPath = '';
+        });
+      });
+
+      this.shadowRoot.querySelectorAll('svg[data-position-preview-svg]').forEach((positionPreviewSvg) => {
+        positionPreviewSvg.addEventListener('pointerdown', (event) => this._beginPositionDrag(event));
+        positionPreviewSvg.addEventListener('pointermove', (event) => this._movePositionDrag(event));
+        positionPreviewSvg.addEventListener('pointerup', (event) => this._endPositionDrag(event));
+        positionPreviewSvg.addEventListener('pointercancel', (event) => this._endPositionDrag(event));
+        positionPreviewSvg.addEventListener('wheel', (event) => {
+          event.preventDefault();
+          const factor = event.deltaY < 0 ? 1.12 : 1 / 1.12;
+          this._zoomEditorAt(event.clientX, event.clientY, factor);
+        }, { passive: false });
+      });
+
+      this.shadowRoot.querySelectorAll('button[data-zoom-in]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const svg = this.shadowRoot.querySelector('svg[data-position-preview-svg]');
+          const rect = svg?.getBoundingClientRect();
+          if (!rect) return;
+          this._zoomEditorAt(rect.left + rect.width / 2, rect.top + rect.height / 2, 1.2);
+        });
+      });
+      this.shadowRoot.querySelectorAll('button[data-zoom-out]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const svg = this.shadowRoot.querySelector('svg[data-position-preview-svg]');
+          const rect = svg?.getBoundingClientRect();
+          if (!rect) return;
+          this._zoomEditorAt(rect.left + rect.width / 2, rect.top + rect.height / 2, 1 / 1.2);
+        });
+      });
+      this.shadowRoot.querySelectorAll('button[data-zoom-reset]').forEach((button) => {
+        button.addEventListener('click', () => this._resetEditorCamera());
+      });
+
+      this.shadowRoot.querySelectorAll('input[data-position-path]').forEach((el) => {
+        const path = el.dataset.positionPath;
+        el.addEventListener('focus', () => {
+          this._editingPath = `position:${path}`;
+        });
+        el.addEventListener('input', () => {
+          const change = {
+            componentKey: el.dataset.positionComponent,
+            attr: el.dataset.positionAttr,
+            value: safeNum(el.value, 0)
+          };
+          const changes = this._positionLinkedChanges(
+            el.dataset.positionSceneKey,
+            change.componentKey,
+            change.attr,
+            change.value
+          );
+          this._queueScenePositionChanges(el.dataset.positionSceneKey, changes);
+          this._updatePositionPreviewDom(el.dataset.positionSceneKey, changes);
+        });
+        el.addEventListener('blur', () => {
+          this._editingPath = '';
+          this._flushEditorUpdate();
+        });
+      });
     }
 
     _positionGroupTitle(group) {
       const key = POSITION_EDITOR_GROUP_I18N_KEYS[group.node];
       const base = key ? this._t(key, group.title) : group.title;
-      if (group.node === 'ev') return `${base} 1`;
-      if (group.node === 'ev2') return `${base} 2`;
+      if (group.node === 'ev') return String(this._config.ev_label || base || 'Car');
+      if (group.node === 'ev2') return String(this._config.ev2_label || `${base} 2`);
       return base;
     }
 
@@ -4305,8 +7011,32 @@
       return POSITION_EDITOR_GROUPS.find((group) => (
         group.label === componentKey ||
         group.power === componentKey ||
-        group.guide === componentKey
+        group.guide === componentKey ||
+        group.arrow === componentKey ||
+        group.pct === componentKey
       ));
+    }
+
+    _positionCompactExtras(group, powerPoint) {
+      if (!group.arrow && !group.pct) return [];
+      const extras = [];
+      if (group.arrow) {
+        extras.push({
+          key: group.arrow,
+          x: powerPoint.x + COMPACT_VALUE_ROW.arrowOffsetX,
+          y: powerPoint.y,
+          sample: '↓'
+        });
+      }
+      if (group.pct) {
+        extras.push({
+          key: group.pct,
+          x: powerPoint.x + COMPACT_VALUE_ROW.percentOffsetX,
+          y: powerPoint.y,
+          sample: '87%'
+        });
+      }
+      return extras;
     }
 
     // Horizontal moves shift text and guide together and keep their offsets,
@@ -4321,20 +7051,131 @@
     }
 
     _positionTextDragValues(sceneKey, group) {
-      return [
+      const powerX = this._positionValue(sceneKey, group.power, 'x');
+      const powerY = this._positionValue(sceneKey, group.power, 'y');
+      const values = [
         ...this._positionHorizontalMembers(group).map((member) => ({
           ...member,
           value: this._positionValue(sceneKey, member.componentKey, member.attr)
         })),
         { componentKey: group.label, attr: 'y', value: this._positionValue(sceneKey, group.label, 'y') },
-        { componentKey: group.power, attr: 'y', value: this._positionValue(sceneKey, group.power, 'y') }
+        { componentKey: group.power, attr: 'y', value: powerY }
+      ];
+      // Keep % / arrow locked to the kW row while the whole block moves.
+      if (group.arrow) {
+        values.push(
+          { componentKey: group.arrow, attr: 'x', value: powerX + COMPACT_VALUE_ROW.arrowOffsetX },
+          { componentKey: group.arrow, attr: 'y', value: powerY }
+        );
+      }
+      if (group.pct) {
+        values.push(
+          { componentKey: group.pct, attr: 'x', value: powerX + COMPACT_VALUE_ROW.percentOffsetX },
+          { componentKey: group.pct, attr: 'y', value: powerY }
+        );
+      }
+      return values;
+    }
+
+    _positionSingleTextDragValues(sceneKey, componentKey) {
+      const group = this._positionGroupForComponent(componentKey);
+      if (group && componentKey === group.power && (group.arrow || group.pct)) {
+        const powerX = this._positionValue(sceneKey, group.power, 'x');
+        const powerY = this._positionValue(sceneKey, group.power, 'y');
+        const values = [
+          { componentKey: group.power, attr: 'x', value: powerX },
+          { componentKey: group.power, attr: 'y', value: powerY }
+        ];
+        if (group.arrow) {
+          values.push(
+            { componentKey: group.arrow, attr: 'x', value: powerX + COMPACT_VALUE_ROW.arrowOffsetX },
+            { componentKey: group.arrow, attr: 'y', value: powerY }
+          );
+        }
+        if (group.pct) {
+          values.push(
+            { componentKey: group.pct, attr: 'x', value: powerX + COMPACT_VALUE_ROW.percentOffsetX },
+            { componentKey: group.pct, attr: 'y', value: powerY }
+          );
+        }
+        return values;
+      }
+      return [
+        { componentKey, attr: 'x', value: this._positionValue(sceneKey, componentKey, 'x') },
+        { componentKey, attr: 'y', value: this._positionValue(sceneKey, componentKey, 'y') }
       ];
     }
 
     _positionGuideDragValues(sceneKey, componentKey, endpoint) {
       return [
+        { componentKey, attr: `x${endpoint}`, value: this._positionValue(sceneKey, componentKey, `x${endpoint}`) },
         { componentKey, attr: `y${endpoint}`, value: this._positionValue(sceneKey, componentKey, `y${endpoint}`) }
       ];
+    }
+
+    _pathAttachmentForIndexes(sceneKey, pathId, indexes) {
+      const profile = this._positionPathProfile(sceneKey);
+      const configKey = FLOW_PATH_KEYS[pathId];
+      const d = profile[pathId] || DEFAULT_CONFIG.paths[configKey] || '';
+      if (!d) return null;
+      const parsed = parsePathHandles(d);
+      const valid = indexes.filter((index) => parsed.handles[index]);
+      if (!valid.length) return null;
+      return {
+        pathId,
+        tokens: parsed.tokens.map((token) => ({ ...token })),
+        handles: parsed.handles,
+        indexes: valid,
+        starts: valid.map((index) => ({
+          x: parsed.handles[index].x,
+          y: parsed.handles[index].y
+        }))
+      };
+    }
+
+    // Inverter owns point 0 only on hub-linked wires.
+    _pathHubEndAttachments(sceneKey) {
+      return WIRING_PATH_IDS
+        .filter((pathId) => this._wireHubLinked(pathId))
+        .map((pathId) => this._pathAttachmentForIndexes(sceneKey, pathId, [0]))
+        .filter(Boolean);
+    }
+
+    // Device nodes own the last point on their wire.
+    _pathDeviceEndAttachments(sceneKey, nodeKey) {
+      const attached = [];
+      Object.entries(WIRING_PATH_DEVICE).forEach(([pathId, deviceKey]) => {
+        if (deviceKey !== nodeKey) return;
+        const profile = this._positionPathProfile(sceneKey);
+        const configKey = FLOW_PATH_KEYS[pathId];
+        const d = profile[pathId] || DEFAULT_CONFIG.paths[configKey] || '';
+        const count = d ? parsePathHandles(d).handles.length : 0;
+        if (count < 1) return;
+        const item = this._pathAttachmentForIndexes(sceneKey, pathId, [count - 1]);
+        if (item) attached.push(item);
+      });
+      return attached;
+    }
+
+    _pathPointsNearOrigin(sceneKey, origin, radius = 40) {
+      const profile = this._positionPathProfile(sceneKey);
+      const attached = [];
+      WIRING_PATH_IDS.forEach((pathId) => {
+        const configKey = FLOW_PATH_KEYS[pathId];
+        const d = profile[pathId] || DEFAULT_CONFIG.paths[configKey] || '';
+        if (!d) return;
+        const parsed = parsePathHandles(d);
+        const indexes = [];
+        parsed.handles.forEach((handle, index) => {
+          if (Math.hypot(handle.x - origin.x, handle.y - origin.y) <= radius) {
+            indexes.push(index);
+          }
+        });
+        if (!indexes.length) return;
+        const item = this._pathAttachmentForIndexes(sceneKey, pathId, indexes);
+        if (item) attached.push(item);
+      });
+      return attached;
     }
 
     _positionLinkedChanges(sceneKey, componentKey, attr, value) {
@@ -4351,13 +7192,26 @@
 
     _applyScenePositionChanges(sceneKey, changes, emit = true) {
       const nextMap = { ...(this._config.scene_component_map || {}) };
+      const patchComponent = (target, componentKey, attr, value) => {
+        const component = { ...(target[componentKey] || {}) };
+        component[attr] = Number(safeNum(value, 0).toFixed(2));
+        target[componentKey] = component;
+      };
+      const shared = { ...(nextMap['*'] || {}) };
       const scene = { ...(nextMap[sceneKey] || {}) };
       changes.forEach(({ componentKey, attr, value }) => {
-        const component = { ...(scene[componentKey] || {}) };
-        component[attr] = Number(safeNum(value, 0).toFixed(2));
-        scene[componentKey] = component;
+        patchComponent(scene, componentKey, attr, value);
+        patchComponent(shared, componentKey, attr, value);
+        // Stamp onto every known scene so charging/night don't keep stale offsets.
+        Object.keys(nextMap).forEach((key) => {
+          if (key === '*' || key === 'default' || key === sceneKey) return;
+          const other = { ...(nextMap[key] || {}) };
+          patchComponent(other, componentKey, attr, value);
+          nextMap[key] = other;
+        });
       });
       nextMap[sceneKey] = scene;
+      nextMap['*'] = shared;
       this._applyEditorValue('scene_component_map', nextMap);
       if (emit) this._emitConfig();
     }
@@ -4410,9 +7264,14 @@
     }
 
     _updatePositionPreviewGroupDom(svg, sceneKey, group) {
+      const origin = this._positionNodeOrigin(group, sceneKey);
       const { guideStart, guideEnd, label, power, textCenter } = this._positionPreviewGeometry(sceneKey, group);
+      this._setPreviewAttrs(svg, `[data-position-preview-group="${group.node}"] .position-node-handle`, { cx: origin.x, cy: origin.y });
       this._setPreviewAttrs(svg, `[data-preview-component="${group.label}"]`, label);
       this._setPreviewAttrs(svg, `[data-preview-component="${group.power}"]`, power);
+      this._positionCompactExtras(group, power).forEach((extra) => {
+        this._setPreviewAttrs(svg, `[data-preview-component="${extra.key}"]`, { x: extra.x, y: extra.y });
+      });
       this._setPreviewAttrs(svg, `[data-preview-component="${group.guide}"]`, {
         x1: guideStart.x,
         y1: guideStart.y,
@@ -4425,16 +7284,17 @@
     }
 
     _updatePositionPreviewInputs(sceneKey, changes) {
+      const root = this._posRoot();
       changes.forEach(({ componentKey, attr, value }) => {
-        const input = this.shadowRoot.querySelector(
+        const input = root.querySelector(
           `input[data-position-scene-key="${sceneKey}"][data-position-component="${componentKey}"][data-position-attr="${attr}"]`
         );
-        if (input && input !== this.shadowRoot.activeElement) input.value = Number(safeNum(value, 0).toFixed(2));
+        if (input && input !== root.activeElement) input.value = Number(safeNum(value, 0).toFixed(2));
       });
     }
 
     _updatePositionPreviewDom(sceneKey, changes) {
-      const svg = this.shadowRoot.querySelector('svg[data-position-preview-svg]');
+      const svg = this._posRoot().querySelector('svg[data-position-preview-svg]');
       if (!svg) return;
       const groups = new Set();
       changes.forEach(({ componentKey }) => {
@@ -4446,24 +7306,41 @@
     }
 
     _positionPointerPoint(event, svg) {
-      if (svg.createSVGPoint && svg.getScreenCTM()) {
-        const point = svg.createSVGPoint();
-        point.x = event.clientX;
-        point.y = event.clientY;
-        return point.matrixTransform(svg.getScreenCTM().inverse());
-      }
       const rect = svg.getBoundingClientRect();
+      const vb = svg.viewBox && svg.viewBox.baseVal
+        ? svg.viewBox.baseVal
+        : { x: 0, y: 0, width: 600, height: 460 };
+      const scale = Math.min(rect.width / vb.width, rect.height / vb.height) || 1;
+      const ox = rect.left + (rect.width - vb.width * scale) / 2;
+      const oy = rect.top + (rect.height - vb.height * scale) / 2;
       return {
-        x: ((event.clientX - rect.left) / rect.width) * 600,
-        y: ((event.clientY - rect.top) / rect.height) * 460
+        x: vb.x + ((event.clientX - ox) / scale),
+        y: vb.y + ((event.clientY - oy) / scale)
       };
     }
 
     _beginPositionDrag(event) {
-      const handle = event.target.closest?.('[data-drag-kind]');
-      if (!handle) return;
-      const svg = handle.closest?.('svg[data-position-preview-svg]');
+      const svg = event.target.closest?.('svg[data-position-preview-svg]');
       if (!svg) return;
+      const handle = event.target.closest?.('[data-drag-kind]');
+      // Empty-space drag pans the camera (handles still take priority).
+      if (!handle) {
+        if (event.button != null && event.button !== 0) return;
+        event.preventDefault();
+        svg.setPointerCapture?.(event.pointerId);
+        const cam = this._ensureEditorCamera();
+        this._positionDrag = {
+          kind: 'pan',
+          handle: svg,
+          sceneKey: this._selectedPositionScene(),
+          startClient: { x: event.clientX, y: event.clientY },
+          cameraStart: { scale: cam.scale, cx: cam.cx, cy: cam.cy },
+          values: [{ componentKey: '__pan__', attr: 'x', value: 0 }]
+        };
+        this._editingPath = 'position-drag:pan';
+        svg.classList.add('is-dragging', 'is-panning');
+        return;
+      }
       event.preventDefault();
       handle.setPointerCapture?.(event.pointerId);
       const sceneKey = handle.dataset.positionSceneKey || this._selectedPositionScene();
@@ -4480,10 +7357,47 @@
       if (kind === 'text') {
         const group = this._positionGroupForComponent(handle.dataset.positionLabelComponent);
         if (group) drag.values = this._positionTextDragValues(sceneKey, group);
+      } else if (kind === 'label') {
+        const componentKey = handle.dataset.positionLabelComponent;
+        if (componentKey) drag.values = this._positionSingleTextDragValues(sceneKey, componentKey);
+      } else if (kind === 'power') {
+        const componentKey = handle.dataset.positionPowerComponent;
+        if (componentKey) drag.values = this._positionSingleTextDragValues(sceneKey, componentKey);
       } else if (kind === 'guide') {
         const componentKey = handle.dataset.positionComponent;
         const endpoint = handle.dataset.positionEndpoint === '2' ? '2' : '1';
         drag.values = this._positionGuideDragValues(sceneKey, componentKey, endpoint);
+      } else if (kind === 'node') {
+        const nodeKey = handle.dataset.positionNode;
+        if (!nodeKey || !NODE_GROUP_IDS[nodeKey]) return;
+        const origin = resolveNodeOrigin(this._config, nodeKey, sceneKey);
+        drag.nodeKey = nodeKey;
+        drag.origin = { ...origin };
+        if (nodeKey === 'inverter') {
+          drag.attachedPaths = this._pathHubEndAttachments(sceneKey);
+        } else if (WIRING_PATH_DEVICE && Object.values(WIRING_PATH_DEVICE).includes(nodeKey)) {
+          drag.attachedPaths = this._pathDeviceEndAttachments(sceneKey, nodeKey);
+        } else {
+          drag.attachedPaths = this._pathPointsNearOrigin(sceneKey, origin, 40);
+        }
+        drag.values = [{ componentKey: '__node__', attr: 'x', value: origin.x }];
+      } else if (kind === 'path') {
+        const pathId = handle.dataset.positionPathId;
+        const pointIndex = Number(handle.dataset.positionPathPoint);
+        const profile = this._positionPathProfile(sceneKey);
+        const configKey = FLOW_PATH_KEYS[pathId];
+        const d = profile[pathId] || DEFAULT_CONFIG.paths[configKey] || '';
+        const parsed = parsePathHandles(d);
+        const point = parsed.handles[pointIndex];
+        if (!point) return;
+        this._selectedPathId = pathId;
+        this._selectedPathPoint = pointIndex;
+        drag.pathId = pathId;
+        drag.pointIndex = pointIndex;
+        drag.pathTokens = parsed.tokens;
+        drag.pathHandles = parsed.handles;
+        drag.origin = { x: point.x, y: point.y };
+        drag.values = [{ componentKey: '__path__', attr: 'x', value: point.x }];
       }
 
       if (!drag.values.length) return;
@@ -4492,15 +7406,197 @@
       svg.classList.add('is-dragging');
     }
 
+    _pathPointsForEdit(sceneKey, pathId) {
+      const profile = this._positionPathProfile(sceneKey);
+      const configKey = FLOW_PATH_KEYS[pathId];
+      const d = profile[pathId] || DEFAULT_CONFIG.paths[configKey] || '';
+      return parsePathHandles(d).handles.map((handle) => ({ x: handle.x, y: handle.y }));
+    }
+
+    _addPathPoint(sceneKey) {
+      const pathId = this._selectedPathId;
+      if (!pathId) return;
+      const points = this._pathPointsForEdit(sceneKey, pathId);
+      if (points.length < 1) return;
+      const index = (this._selectedPathPoint == null) ? points.length - 1 : this._selectedPathPoint;
+      const a = points[index];
+      const b = points[index + 1] || { x: a.x + 24, y: a.y + 24 };
+      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      points.splice(index + 1, 0, mid);
+      this._queueScenePathD(sceneKey, pathId, rebuildPolylineD(points));
+      this._selectedPathPoint = index + 1;
+      this._editorVisiblePaths.add(pathId);
+      this._render();
+    }
+
+    _removePathPoint(sceneKey) {
+      const pathId = this._selectedPathId;
+      if (!pathId || this._selectedPathPoint == null) return;
+      const points = this._pathPointsForEdit(sceneKey, pathId);
+      if (points.length <= 2) return;
+      const index = this._selectedPathPoint;
+      // Keep point 0 while hub-linked — untick “hub” to detach from the inverter.
+      if (this._wireHubLinked(pathId) && index === 0) return;
+      points.splice(index, 1);
+      this._queueScenePathD(sceneKey, pathId, rebuildPolylineD(points));
+      this._selectedPathPoint = Math.max(0, Math.min(index, points.length - 1));
+      this._render();
+    }
+
+    _queueSceneNodeOrigin(sceneKey, nodeKey, x, y) {
+      const nextMap = { ...(this._config.scene_node_map || {}) };
+      const point = {
+        x: Number(safeNum(x, 0).toFixed(2)),
+        y: Number(safeNum(y, 0).toFixed(2))
+      };
+      const scene = { ...(nextMap[sceneKey] || {}) };
+      scene[nodeKey] = point;
+      nextMap[sceneKey] = scene;
+      // Shared layout so day/night/weather scenes all pick up the same moves.
+      nextMap['*'] = { ...(nextMap['*'] || {}), [nodeKey]: point };
+      Object.keys(nextMap).forEach((key) => {
+        if (key === '*' || key === 'default' || key === sceneKey) return;
+        nextMap[key] = { ...(nextMap[key] || {}), [nodeKey]: point };
+      });
+      this._applyEditorValue('scene_node_map', nextMap);
+      if (this._pendingEditorUpdate) clearTimeout(this._pendingEditorUpdate);
+      this._pendingEditorUpdate = setTimeout(() => {
+        this._pendingEditorUpdate = null;
+        this._emitConfig();
+      }, EDITOR_UPDATE_DEBOUNCE_MS);
+    }
+
+    _queueScenePathUpdates(sceneKey, pathUpdates) {
+      const nextMap = { ...(this._config.scene_path_map || {}) };
+      const scene = { ...(nextMap[sceneKey] || {}), ...pathUpdates };
+      nextMap[sceneKey] = scene;
+      nextMap['*'] = { ...(nextMap['*'] || {}), ...pathUpdates };
+      this._applyEditorValue('scene_path_map', nextMap);
+      // Keep legacy global paths in sync so the live card cannot fall back to
+      // the old colour-sketch geometry after save.
+      const syncedPaths = {
+        ...(this._config.paths || {}),
+        ...pathsConfigFromSceneMap(nextMap)
+      };
+      Object.entries(pathUpdates).forEach(([pathId, d]) => {
+        const configKey = FLOW_PATH_KEYS[pathId];
+        if (configKey) syncedPaths[configKey] = d;
+      });
+      this._applyEditorValue('paths', syncedPaths);
+      if (this._pendingEditorUpdate) clearTimeout(this._pendingEditorUpdate);
+      this._pendingEditorUpdate = setTimeout(() => {
+        this._pendingEditorUpdate = null;
+        this._emitConfig();
+      }, EDITOR_UPDATE_DEBOUNCE_MS);
+    }
+
+    _queueScenePathD(sceneKey, pathId, d) {
+      this._queueScenePathUpdates(sceneKey, { [pathId]: d });
+    }
+
+    _syncPathHandleDom(svg, pathId, handles) {
+      svg.querySelectorAll(`[data-position-path-id="${pathId}"]`).forEach((group) => {
+        const index = Number(group.dataset.positionPathPoint);
+        const handle = handles[index];
+        if (!handle) return;
+        group.querySelectorAll('circle').forEach((circle) => {
+          circle.setAttribute('cx', String(Number(handle.x.toFixed(2))));
+          circle.setAttribute('cy', String(Number(handle.y.toFixed(2))));
+        });
+      });
+    }
+
     _movePositionDrag(event) {
       if (!this._positionDrag) return;
-      const svg = this.shadowRoot.querySelector('svg[data-position-preview-svg]');
+      const svg = this._posRoot().querySelector('svg[data-position-preview-svg]');
       if (!svg) return;
       event.preventDefault();
+      const kind = this._positionDrag.kind;
+
+      if (kind === 'pan') {
+        const cam = this._ensureEditorCamera();
+        const rect = svg.getBoundingClientRect();
+        const vb = this._editorViewBoxRect();
+        const scaleX = vb.width / Math.max(1, rect.width);
+        const scaleY = vb.height / Math.max(1, rect.height);
+        const dx = (event.clientX - this._positionDrag.startClient.x) * scaleX;
+        const dy = (event.clientY - this._positionDrag.startClient.y) * scaleY;
+        cam.cx = clamp(this._positionDrag.cameraStart.cx - dx, 0, 600);
+        cam.cy = clamp(this._positionDrag.cameraStart.cy - dy, 0, 460);
+        this._applyEditorCamera();
+        return;
+      }
+
       const point = this._positionPointerPoint(event, svg);
       const dx = point.x - this._positionDrag.start.x;
       const dy = point.y - this._positionDrag.start.y;
       const sceneKey = this._positionDrag.sceneKey;
+
+      if (kind === 'node') {
+        const clamped = clampViewBox(
+          this._positionDrag.origin.x + dx,
+          this._positionDrag.origin.y + dy
+        );
+        const nextX = clamped.x;
+        const nextY = clamped.y;
+        this._queueSceneNodeOrigin(sceneKey, this._positionDrag.nodeKey, nextX, nextY);
+        const group = POSITION_EDITOR_GROUPS.find((item) => item.node === this._positionDrag.nodeKey);
+        if (group) this._updatePositionPreviewGroupDom(svg, sceneKey, group);
+        if (this._positionDrag.nodeKey === 'inverter') {
+          this._setPreviewAttrs(svg, '[data-position-preview-group="inverter"] .position-node-handle', { cx: nextX, cy: nextY });
+          this._setPreviewAttrs(svg, '[data-position-preview-group="inverter"] .position-node-caption', { x: nextX, y: nextY - 16 });
+        }
+        const hpIcon = svg.querySelector('.position-preview-heat-pump-icon');
+        if (hpIcon && this._positionDrag.nodeKey === 'heat-pump') {
+          hpIcon.setAttribute('x', String(Number((nextX - 35).toFixed(2))));
+          hpIcon.setAttribute('y', String(Number((nextY - 54).toFixed(2))));
+        }
+        // Keep nearby flow endpoints glued to the node while it moves.
+        if (this._positionDrag.attachedPaths?.length) {
+          const pathUpdates = {};
+          this._positionDrag.attachedPaths.forEach((attached) => {
+            attached.indexes.forEach((index, i) => {
+              const handlePoint = attached.handles[index];
+              const start = attached.starts[i];
+              handlePoint.x = start.x + dx;
+              handlePoint.y = start.y + dy;
+              attached.tokens[handlePoint.xIndex].value = handlePoint.x;
+              attached.tokens[handlePoint.yIndex].value = handlePoint.y;
+            });
+            const nextD = serializePathTokens(attached.tokens);
+            pathUpdates[attached.pathId] = nextD;
+            const pathEl = svg.querySelector(`[data-preview-path="${attached.pathId}"]`);
+            if (pathEl) pathEl.setAttribute('d', nextD);
+            this._syncPathHandleDom(svg, attached.pathId, attached.handles);
+          });
+          this._queueScenePathUpdates(sceneKey, pathUpdates);
+        }
+        return;
+      }
+
+      if (kind === 'path') {
+        const handlePoint = this._positionDrag.pathHandles[this._positionDrag.pointIndex];
+        const nextX = this._positionDrag.origin.x + dx;
+        const nextY = this._positionDrag.origin.y + dy;
+        this._positionDrag.pathTokens[handlePoint.xIndex].value = nextX;
+        this._positionDrag.pathTokens[handlePoint.yIndex].value = nextY;
+        handlePoint.x = nextX;
+        handlePoint.y = nextY;
+        const nextD = serializePathTokens(this._positionDrag.pathTokens);
+        this._queueScenePathD(sceneKey, this._positionDrag.pathId, nextD);
+        const pathEl = svg.querySelector(`[data-preview-path="${this._positionDrag.pathId}"]`);
+        if (pathEl) pathEl.setAttribute('d', nextD);
+        this._positionDrag.handle.querySelectorAll?.('circle')?.forEach((circle) => {
+          circle.setAttribute('cx', String(Number(nextX.toFixed(2))));
+          circle.setAttribute('cy', String(Number(nextY.toFixed(2))));
+        });
+        if (!this._positionDrag.handle.querySelectorAll) {
+          this._positionDrag.handle.setAttribute('cx', String(Number(nextX.toFixed(2))));
+          this._positionDrag.handle.setAttribute('cy', String(Number(nextY.toFixed(2))));
+        }
+        return;
+      }
+
       const changes = this._positionDrag.values.map(({ componentKey, attr, value }) => ({
         componentKey,
         attr,
@@ -4512,12 +7608,142 @@
 
     _endPositionDrag(event) {
       if (!this._positionDrag) return;
-      const svg = this.shadowRoot.querySelector('svg[data-position-preview-svg]');
+      const svg = this._posRoot().querySelector('svg[data-position-preview-svg]');
       this._positionDrag.handle?.releasePointerCapture?.(event.pointerId);
+      svg?.classList.remove('is-panning');
       this._positionDrag = null;
       this._editingPath = '';
       svg?.classList.remove('is-dragging');
       this._flushEditorUpdate();
+      this._emitConfig();
+    }
+
+    _waterTankOverlayIds() {
+      return ['water-tank', 'water-tank-shell'];
+    }
+
+    _findWaterTankOverlay(preferId = 'water-tank') {
+      const overlays = Array.isArray(this._config?.scene_overlays) ? this._config.scene_overlays : [];
+      return overlays.find((o) => String(o?.id || '') === preferId)
+        || overlays.find((o) => String(o?.id || '').includes('water-tank'))
+        || null;
+    }
+
+    _waterTankEditorBlock(cfg, sensorIds) {
+      const fill = this._findWaterTankOverlay('water-tank') || {};
+      const shell = this._findWaterTankOverlay('water-tank-shell') || {};
+      const box = {
+        x: safeNum(fill.x != null ? fill.x : shell.x, -131.43),
+        y: safeNum(fill.y != null ? fill.y : shell.y, 5.74),
+        width: safeNum(fill.width != null ? fill.width : shell.width, 734.82),
+        height: safeNum(fill.height != null ? fill.height : shell.height, 413.39)
+      };
+      const entity = String(fill.entity || '');
+      const litresEntity = String(fill.tap_action?.entity || '');
+      const hasTank = cfg.layout_extras === true && !!(fill.id || shell.id || (cfg.scene_overlays || []).length);
+      const options = sensorIds.map((id) =>
+        `<option value="${this._escapeHtml(id)}"${id === entity ? ' selected' : ''}>${this._escapeHtml(id)}</option>`
+      ).join('');
+      const litresOptions = sensorIds.map((id) =>
+        `<option value="${this._escapeHtml(id)}"${id === litresEntity ? ' selected' : ''}>${this._escapeHtml(id)}</option>`
+      ).join('');
+      return `
+            <details class="collapsible" data-key="water-tank" style="margin-top:10px"${hasTank ? ' open' : ''}>
+              <summary>Water tank overlay</summary>
+              <div class="grid" style="margin-top:6px">
+                <label>Level sensor</label>
+                <select data-water-tank-field="entity">
+                  <option value="">-- select sensor --</option>
+                  ${options}
+                </select>
+                <label>Tap → more-info entity</label>
+                <select data-water-tank-field="litres_entity">
+                  <option value="">-- select sensor --</option>
+                  ${litresOptions}
+                </select>
+                <label>X</label>
+                <input type="number" step="0.1" data-water-tank-field="x" value="${box.x}">
+                <label>Y</label>
+                <input type="number" step="0.1" data-water-tank-field="y" value="${box.y}">
+                <label>Width</label>
+                <input type="number" step="0.1" min="1" data-water-tank-field="width" value="${box.width}">
+                <label>Height</label>
+                <input type="number" step="0.1" min="1" data-water-tank-field="height" value="${box.height}">
+                <span class="hint">Moves the shell and fill together. Copy the tank pictures to /local/community/tesla-style-energy-flow/overlays/ and pick your own level sensor. Nothing is created until you change a field.</span>
+              </div>
+            </details>`;
+    }
+
+    _updateWaterTankField(field, value) {
+      if (this._config.layout_extras !== true) {
+        stripIgnoredLayoutExtras(this._config);
+        this._config.layout_extras = true;
+      }
+      const overlays = Array.isArray(this._config.scene_overlays)
+        ? this._config.scene_overlays.map((o) => ({ ...o }))
+        : [];
+      const ensureOverlay = (id, base = {}) => {
+        let idx = overlays.findIndex((o) => String(o?.id || '') === id);
+        if (idx < 0) {
+          overlays.push({ id, mode: 'frames', ...base });
+          idx = overlays.length - 1;
+        }
+        return idx;
+      };
+      const defaultBox = {
+        x: 24,
+        y: 286,
+        width: 38,
+        height: 64,
+        preserve_aspect_ratio: 'xMidYMid meet'
+      };
+      const fillIdx = ensureOverlay('water-tank', {
+        ...defaultBox,
+        entity: '',
+        frames: [
+          { max: 12, image: `${TANK_OVERLAY_BASE}/water_tank_empty.png` },
+          { max: 37, image: `${TANK_OVERLAY_BASE}/water_tank_25.png` },
+          { max: 74, image: `${TANK_OVERLAY_BASE}/water_tank_50.png` },
+          { max: 100, image: `${TANK_OVERLAY_BASE}/water_tank_100.png` }
+        ],
+        tap_action: { action: 'more-info', entity: '' },
+        double_tap_action: {
+          action: 'navigate',
+          navigation_path: '/history'
+        }
+      });
+      const shellIdx = ensureOverlay('water-tank-shell', {
+        ...defaultBox,
+        image: `${TANK_OVERLAY_BASE}/water_tank_empty.png`
+      });
+      const fill = overlays[fillIdx];
+      const shell = overlays[shellIdx];
+      if (['x', 'y', 'width', 'height'].includes(field)) {
+        const num = safeNum(value, fill[field] ?? defaultBox[field]);
+        fill[field] = num;
+        shell[field] = num;
+      } else if (field === 'entity') {
+        fill.entity = String(value || '');
+        if (fill.double_tap_action) {
+          fill.double_tap_action = {
+            ...fill.double_tap_action,
+            navigation_path: `/history?entity_id=${encodeURIComponent(fill.entity)}`
+          };
+        }
+      } else if (field === 'litres_entity') {
+        fill.tap_action = {
+          ...(fill.tap_action || {}),
+          action: 'more-info',
+          entity: String(value || '')
+        };
+      }
+      // Keep shell under fill.
+      const ordered = overlays.filter((o) => !this._waterTankOverlayIds().includes(String(o?.id || '')));
+      ordered.push(shell, fill);
+      const next = { ...this._config, scene_overlays: ordered, layout_extras: true };
+      this._config = normalizeCardConfig(deepMerge(DEFAULT_CONFIG, next), next);
+      this._configSignature = JSON.stringify(this._config);
+      this._emitConfig();
     }
 
     _render() {
@@ -4527,6 +7753,13 @@
       this.shadowRoot.querySelectorAll('details[data-key]').forEach((d) => {
         if (d.open) openDetailKeys.add(d.dataset.key);
       });
+
+      // Edit Visually takes the whole config column and hides HA's live preview.
+      this._setCardEditorPreviewHidden(!!this._positionEditorOpen);
+      if (this._positionEditorOpen) {
+        this._renderPositionEditorOnly(openDetailKeys);
+        return;
+      }
 
       const sensorIds = this._entityIdsByDomain('sensor');
       const switchIds = this._entityIdsByDomain('switch');
@@ -4543,12 +7776,14 @@
 
       this.shadowRoot.innerHTML = `
         <style>
-          :host { display: block; }
+          :host { display: block; ${wireColorVars(this._config)}; }
           .wrap {
+            position: relative;
             padding: 12px;
             display: grid;
             gap: 12px;
           }
+          .hint b { font-weight: 700; }
           .block {
             border: 1px solid rgba(255,255,255,0.08);
             border-radius: 10px;
@@ -4579,6 +7814,27 @@
             color: var(--primary-text-color);
             font-size: 12px;
             box-sizing: border-box;
+          }
+          .wire-color-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 8px;
+          }
+          .wire-color-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 13px;
+            color: var(--primary-text-color);
+          }
+          .wire-color-row input[type="color"] {
+            width: 42px;
+            height: 28px;
+            padding: 0;
+            border: 0;
+            background: transparent;
+            cursor: pointer;
           }
           textarea {
             min-height: 46px;
@@ -4611,29 +7867,29 @@
             font-weight: 700;
           }
           .position-editor-modal {
-            position: fixed;
-            inset: 16px;
-            z-index: 1000;
+            position: absolute;
+            inset: 0;
+            z-index: 20;
             display: grid;
-            place-items: center;
-            background: rgba(2,6,23,0.72);
-            backdrop-filter: blur(10px);
+            place-items: stretch;
+            background: #0b1120;
           }
           .position-editor-panel {
             width: 100%;
-            max-width: min(1180px, calc(100vw - 32px));
-            max-height: calc(100vh - 32px);
+            max-width: none;
+            height: 100%;
+            max-height: none;
             min-width: 0;
             overflow: hidden;
             box-sizing: border-box;
-            border: 1px solid rgba(255,255,255,0.16);
-            border-radius: 10px;
+            border: 0;
+            border-radius: 0;
             background: #0b1120;
-            box-shadow: 0 24px 80px rgba(0,0,0,0.5);
-            padding: 14px;
+            box-shadow: none;
+            padding: 10px 14px 12px;
             display: grid;
             grid-template-rows: auto minmax(0, 1fr);
-            gap: 12px;
+            gap: 8px;
           }
           .position-editor-header {
             display: flex;
@@ -4658,13 +7914,25 @@
             text-transform: uppercase;
           }
           .position-editor-workspace {
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-            align-items: start;
+            display: grid;
+            grid-template-rows: auto auto minmax(0, 1fr) auto;
+            gap: 8px;
+            align-items: stretch;
             min-width: 0;
             min-height: 0;
+            overflow: hidden;
+          }
+          .position-numeric-details {
+            border: 1px solid rgba(148,163,184,0.25);
+            border-radius: 8px;
+            padding: 4px 8px;
             overflow: auto;
+            max-height: 22vh;
+          }
+          .position-numeric-details summary {
+            cursor: pointer;
+            font-size: 12px;
+            opacity: 0.85;
           }
           .position-editor-workspace > label,
           .position-editor-workspace > select {
@@ -4681,14 +7949,6 @@
             min-width: 0;
           }
           @media (max-width: 900px) {
-            .position-editor-modal {
-              inset: 6px;
-            }
-            .position-editor-panel {
-              width: calc(100vw - 12px);
-              max-height: calc(100vh - 12px);
-              padding: 10px;
-            }
             .position-editor-workspace {
               gap: 10px;
             }
@@ -4733,22 +7993,66 @@
           .position-copy-row button:hover {
             background: rgba(56,189,248,0.28);
           }
+          .position-preview-shell {
+            display: grid;
+            grid-template-rows: auto minmax(0, 1fr);
+            gap: 8px;
+            min-width: 0;
+            min-height: 0;
+            height: 100%;
+          }
+          .position-zoom-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+          }
+          .position-zoom-bar button {
+            border: 1px solid rgba(148,163,184,0.4);
+            background: rgba(30,41,59,0.95);
+            color: #e2e8f0;
+            border-radius: 6px;
+            min-width: 32px;
+            height: 30px;
+            padding: 0 10px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+          }
+          .position-zoom-bar button:hover { background: rgba(51,65,85,0.95); }
+          .position-zoom-label {
+            min-width: 48px;
+            text-align: center;
+            font-size: 12px;
+            font-weight: 700;
+            opacity: 0.9;
+          }
+          .position-zoom-hint {
+            font-size: 11px;
+            opacity: 0.65;
+          }
           .position-preview-frame {
             border: 1px solid rgba(255,255,255,0.12);
             border-radius: 8px;
             overflow: hidden;
             background: #020617;
             width: 100%;
-            flex: 0 0 auto;
+            height: 100%;
+            min-height: 0;
             box-sizing: border-box;
             min-width: 0;
+            display: flex;
           }
           .position-preview-svg {
             display: block;
             width: 100%;
-            height: auto;
+            height: 100%;
             touch-action: none;
             user-select: none;
+            cursor: grab;
+          }
+          .position-preview-svg.is-panning {
+            cursor: grabbing;
           }
           .position-preview-dim {
             fill: #020817;
@@ -4793,11 +8097,12 @@
             opacity: 0.96;
             filter: drop-shadow(0 0 1px rgba(2,8,23,0.92)) drop-shadow(0 0 3px currentColor);
           }
-          .position-preview-flow.flow-solar { stroke: #ffe066; color: #ffe066; }
-          .position-preview-flow.flow-grid { stroke: #ff5d73; color: #ff5d73; }
-          .position-preview-flow.flow-green { stroke: #4ade80; color: #4ade80; }
-          .position-preview-flow.flow-home { stroke: #cbd5e1; color: #cbd5e1; }
-          .position-preview-flow.flow-amber { stroke: #fb923c; color: #fb923c; }
+          .position-preview-flow.flow-solar { stroke: var(--wire-solar); color: var(--wire-solar); }
+          .position-preview-flow.flow-grid { stroke: var(--wire-grid); color: var(--wire-grid); }
+          .position-preview-flow.flow-green { stroke: var(--wire-battery); color: var(--wire-battery); }
+          .position-preview-flow.flow-home { stroke: var(--wire-home); color: var(--wire-home); }
+          .position-preview-flow.flow-vehicle { stroke: var(--wire-vehicle); color: var(--wire-vehicle); }
+          .position-preview-flow.flow-amber { stroke: var(--wire-heat); color: var(--wire-heat); }
           .position-preview-guide {
             stroke: rgba(226,232,240,0.78);
             stroke-width: 1.5;
@@ -4805,15 +8110,20 @@
             pointer-events: none;
           }
           .position-preview-label,
-          .position-preview-power {
+          .position-preview-power,
+          .position-preview-extra {
             fill: #f8fafc;
             text-anchor: middle;
             paint-order: stroke;
             stroke: rgba(2,6,23,0.8);
             stroke-width: 3px;
             stroke-linejoin: round;
-            pointer-events: none;
+            pointer-events: auto;
+            cursor: grab;
           }
+          .position-preview-power.is-anchor-end { text-anchor: end; }
+          .position-preview-extra.is-anchor-start { text-anchor: start; }
+          .position-preview-extra { pointer-events: none; cursor: default; }
           .position-preview-label {
             font-size: 13px;
             font-weight: 800;
@@ -4824,13 +8134,210 @@
             font-size: 18px;
             font-weight: 800;
           }
-          .position-preview-text,
-          .position-guide-handle {
+          .position-preview-extra {
+            fill: #f8fafc;
+            font-size: 14px;
+            font-weight: 700;
+            paint-order: stroke;
+            stroke: rgba(2,6,23,0.8);
+            stroke-width: 3px;
+            stroke-linejoin: round;
+            pointer-events: none;
+            opacity: 0.9;
+          }
+          .position-text-grip,
+          .position-guide-handle,
+          .position-node-handle,
+          .position-path-handle {
             cursor: grab;
           }
-          .position-preview-svg.is-dragging .position-preview-text,
-          .position-preview-svg.is-dragging .position-guide-handle {
+          .position-preview-svg.is-dragging .position-preview-label,
+          .position-preview-svg.is-dragging .position-preview-power,
+          .position-preview-svg.is-dragging .position-text-grip,
+          .position-preview-svg.is-dragging .position-guide-handle,
+          .position-preview-svg.is-dragging .position-node-handle,
+          .position-preview-svg.is-dragging .position-path-handle {
             cursor: grabbing;
+          }
+          .position-editor-layout {
+            display: grid;
+            grid-template-columns: minmax(200px, 260px) minmax(0, 1fr);
+            gap: 10px;
+            align-items: stretch;
+            min-height: 0;
+            height: 100%;
+          }
+          @media (max-width: 900px) {
+            .position-editor-layout { grid-template-columns: 1fr; height: auto; }
+          }
+          .position-legend {
+            border: 1px solid rgba(148,163,184,0.28);
+            border-radius: 10px;
+            background: rgba(15,23,42,0.72);
+            padding: 10px;
+            display: grid;
+            gap: 10px;
+            max-height: min(70vh, 640px);
+            overflow: auto;
+          }
+          .position-legend-title { font-weight: 700; font-size: 13px; }
+          .position-legend-subtitle { font-weight: 650; font-size: 12px; margin-bottom: 6px; }
+          .position-legend-hint { font-size: 11px; opacity: 0.72; line-height: 1.35; }
+          .position-legend-section { display: grid; gap: 4px; }
+          .position-legend-item {
+            display: grid;
+            grid-template-columns: 16px 14px 1fr;
+            gap: 6px;
+            align-items: center;
+            font-size: 12px;
+            padding: 4px 2px;
+            border-radius: 6px;
+          }
+          .position-legend-layers {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px 10px;
+          }
+          .position-legend-wire-head {
+            display: grid;
+            grid-template-columns: 1fr 36px auto;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 2px;
+          }
+          .position-legend-wire-head .position-legend-subtitle { margin: 0; }
+          .position-legend-hub-col {
+            font-size: 10px;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            opacity: 0.7;
+            text-align: center;
+          }
+          .position-legend-path {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 36px auto;
+            gap: 6px;
+            align-items: center;
+            padding: 3px 2px;
+            border-radius: 6px;
+            font-size: 12px;
+          }
+          .position-legend-path-show {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+          }
+          .position-legend-label {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+          }
+          .position-legend-path-show input,
+          .position-legend-hub input {
+            flex: 0 0 auto;
+            width: 15px;
+            height: 15px;
+            margin: 0;
+          }
+          .position-legend-hub {
+            display: flex;
+            justify-content: center;
+            margin: 0;
+          }
+          .position-legend-path.is-active {
+            background: rgba(56,189,248,0.14);
+            border-color: rgba(56,189,248,0.35);
+          }
+          .position-legend-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; }
+          .position-legend-actions button,
+          .position-legend-focus,
+          .position-point-tools button {
+            border: 1px solid rgba(148,163,184,0.35);
+            background: rgba(30,41,59,0.9);
+            color: #e2e8f0;
+            border-radius: 6px;
+            padding: 4px 8px;
+            font-size: 11px;
+            cursor: pointer;
+          }
+          .position-legend-actions button:disabled,
+          .position-point-tools button:disabled { opacity: 0.4; cursor: not-allowed; }
+          .position-save-layout {
+            width: 100%;
+            border: 1px solid rgba(34,197,94,0.55);
+            background: rgba(34,197,94,0.22);
+            color: #ecfdf5;
+            border-radius: 8px;
+            padding: 10px 12px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+          }
+          .position-save-layout:hover { background: rgba(34,197,94,0.32); }
+          .position-legend-swatch {
+            width: 12px; height: 12px; border-radius: 999px; display: inline-block;
+            box-shadow: 0 0 0 1px rgba(255,255,255,0.35);
+          }
+          .position-legend-swatch.swatch-node { background: #facc15; }
+          .position-legend-swatch.swatch-label { background: #22c55e; }
+          .position-legend-swatch.swatch-guide { background: #38bdf8; }
+          .position-legend-swatch.flow-solar { background: var(--wire-solar); }
+          .position-legend-swatch.flow-grid { background: var(--wire-grid); }
+          .position-legend-swatch.flow-green { background: var(--wire-battery); }
+          .position-legend-swatch.flow-home { background: var(--wire-home); }
+          .position-legend-swatch.flow-vehicle { background: var(--wire-vehicle); }
+          .position-legend-swatch.flow-amber { background: var(--wire-heat); }
+          .position-legend-count { opacity: 0.65; font-size: 11px; }
+          .position-node-caption {
+            fill: #fef08a;
+            font-size: 10px;
+            font-weight: 700;
+            text-anchor: middle;
+            pointer-events: none;
+            paint-order: stroke;
+            stroke: rgba(15,23,42,0.9);
+            stroke-width: 3px;
+          }
+          .position-path-point-index {
+            fill: #0f172a;
+            font-size: 9px;
+            font-weight: 800;
+            text-anchor: middle;
+            pointer-events: none;
+          }
+          .position-path-handle-group.is-selected-point .position-path-handle {
+            fill: #fff;
+            stroke: #ef4444;
+            stroke-width: 3;
+          }
+          .position-preview-flow-group.is-selected-path .position-preview-flow {
+            stroke-width: 3.4;
+            opacity: 1;
+          }
+          .position-node-handle {
+            fill: rgba(250,204,21,0.92);
+            stroke: rgba(15,23,42,0.95);
+            stroke-width: 2.5;
+          }
+          .position-inverter-handle {
+            fill: rgba(251,191,36,0.98);
+            stroke: #fff;
+            stroke-width: 3;
+            filter: drop-shadow(0 0 6px rgba(251,191,36,0.75));
+          }
+          .position-path-handle-group {
+            cursor: grab;
+          }
+          .position-path-handle-hit {
+            fill: rgba(248,113,113,0.01);
+            stroke: none;
+          }
+          .position-path-handle {
+            fill: rgba(248,113,113,0.95);
+            stroke: rgba(248,250,252,0.98);
+            stroke-width: 2.5;
+            filter: drop-shadow(0 0 4px rgba(248,113,113,0.85));
           }
           .position-text-grip,
           .position-guide-handle {
@@ -5010,6 +8517,10 @@
                 <input type="checkbox" data-path="ev_hide_when_idle" ${cfg.ev_hide_when_idle ? 'checked' : ''}>
               </div>
               <div class="row">
+                <label>Show EV battery when away</label>
+                <input type="checkbox" data-path="ev_show_when_away" ${cfg.ev_show_when_away ? 'checked' : ''}>
+              </div>
+              <div class="row">
                 <label>${this._t('editor.field_ev2_keep_position', 'Keep EV 2 in its own position when alone')}</label>
                 <input type="checkbox" data-path="ev2_keep_position" ${cfg.ev2_keep_position ? 'checked' : ''}>
               </div>
@@ -5017,6 +8528,34 @@
               <input type="number" step="0.01" data-path="scene_scale" value="${safeNum(cfg.scene_scale, 1)}">
               <label>Font scale</label>
               <input type="number" step="0.05" min="0.75" max="1.35" data-path="font_scale" value="${safeNum(cfg.font_scale, 1)}">
+              <div class="row">
+                <label>Use the new layout options</label>
+                <input type="checkbox" data-path="layout_extras" ${cfg.layout_extras === true ? 'checked' : ''}>
+              </div>
+              <span class="hint">Leave this off to keep an upgraded card on the original house, wires, and 600×460 window. Changing a frame, colour, idle-label, or water-tank control turns it on. Leftover keys from the withdrawn v0.40 card stay ignored until then.</span>
+              <label>Idle label opacity (${Math.round((cfg.layout_extras === true ? clamp(safeNum(cfg.inactive_label_opacity, 0.62), 0.15, 1) : 0.45) * 100)}%)</label>
+              <input type="range" min="0.15" max="1" step="0.01" data-path="inactive_label_opacity" value="${cfg.layout_extras === true ? clamp(safeNum(cfg.inactive_label_opacity, 0.62), 0.15, 1) : 0.45}">
+              <span class="hint">Leave the slider alone to keep the original idle dimming. Raising it turns on the new layout options and keeps solar, grid, and battery labels readable at night. 100% leaves idle labels fully lit.</span>
+              <label>Frame height (aspect)</label>
+              <input type="number" step="1" min="280" max="640" data-path="scene_frame_height" value="${cfg.layout_extras === true ? safeNum(cfg.scene_frame_height, resolveSceneStyle(cfg) === 'photoreal' ? 450 : 460) : (resolveSceneStyle(cfg) === 'photoreal' ? 450 : 460)}">
+              <span class="hint">Outer window height at width 600. The sample pictures use 450. Lower = wider; higher = taller.</span>
+              <label>Top matte / crop</label>
+              <input type="number" step="1" min="-150" max="180" data-path="scene_pad_top" value="${cfg.layout_extras === true ? safeNum(cfg.scene_pad_top, 0) : 0}">
+              <label>Bottom matte / crop</label>
+              <input type="number" step="1" min="-150" max="180" data-path="scene_pad_bottom" value="${cfg.layout_extras === true ? safeNum(cfg.scene_pad_bottom, 0) : 0}">
+              <label>Matte colour (optional)</label>
+              <input data-path="scene_matte_color" value="${this._escapeHtml(cfg.layout_extras === true ? (cfg.scene_matte_color || '') : '')}" placeholder="#1c1c1c or blank for card colour">
+              <label>Wire colours</label>
+              <div class="wire-color-grid">
+                ${this._wireColorRow('Home', 'home')}
+                ${this._wireColorRow('Powerwall', 'battery')}
+                ${this._wireColorRow('Solar', 'solar')}
+                ${this._wireColorRow('Vehicle', 'vehicle')}
+                ${this._wireColorRow('Grid', 'grid')}
+                ${this._wireColorRow('Heat pump', 'heat_pump')}
+              </div>
+              <span class="hint">The moving trail uses this colour. The guide stays muted and an idle wire stays hidden, so the flow remains the bright part of the line.</span>
+              <span class="hint">Positive = solid band (shrinks picture). Negative = crop into the picture (cut sky/ground). Frame height sets the starting aspect so you are not stuck with 600×460 letterboxing.</span>
               <label>${this._t('editor.field_smoothing', 'Smoothing (sec, 0 = off)')}</label>
               <input type="number" step="1" min="0" max="60" data-path="smoothing_seconds" value="${safeNum(cfg.smoothing_seconds, 0)}">
             </div>
@@ -5027,11 +8566,21 @@
             <h4>${this._t('editor.section_scene_positions', 'Scene positions')}</h4>
             <div class="visual-editor-btn-wrap">
               <button type="button" class="visual-editor-btn position-open-button" data-open-position-editor>${this._t('editor.position_open_button', 'Edit visually')}</button>
-              <span class="hint">${this._t('editor.position_hint', 'Battery percent follows the battery kW value automatically. Path geometry stays in YAML/JSON.')}</span>
+              <span class="hint">Opens full-screen (hides the card preview). Yellow = the inverter. Green = labels. Red = wire points. Blue = guides, off until you tick Guides.</span>
+              <span class="hint">Card size on the dashboard: use the <b>Layout</b> tab (columns × rows). Turn on <b>Fit height to content</b> to remove grey bars above/below the picture.</span>
             </div>
+            ${this._waterTankEditorBlock(cfg, sensorIds)}
             <details class="collapsible position-json-details" data-key="scene-json" style="margin-top:8px">
               <summary>scene_component_map JSON</summary>
               <textarea class="positions-json" data-json-path="scene_component_map" data-commit="change" spellcheck="false">${this._escapeHtml(this._jsonString('scene_component_map'))}</textarea>
+            </details>
+            <details class="collapsible position-json-details" data-key="scene-node-json" style="margin-top:8px">
+              <summary>scene_node_map JSON (node dots)</summary>
+              <textarea class="positions-json" data-json-path="scene_node_map" data-commit="change" spellcheck="false">${this._escapeHtml(this._jsonString('scene_node_map'))}</textarea>
+            </details>
+            <details class="collapsible position-json-details" data-key="scene-path-json" style="margin-top:8px">
+              <summary>scene_path_map JSON (flow lines)</summary>
+              <textarea class="positions-json" data-json-path="scene_path_map" data-commit="change" spellcheck="false">${this._escapeHtml(this._jsonString('scene_path_map'))}</textarea>
             </details>
           </div>
 
@@ -5083,7 +8632,8 @@
               <div class="row">
                 <label>Invert battery sign</label>
                 <input type="checkbox" data-path="battery_invert" ${cfg.battery_invert ? 'checked' : ''}>
-              </div>`}
+              </div>
+              <span class="note">Turn this on if the battery shows ▲ while it is discharging. The nodes can still light, but the flow lines stay dark until the sign matches.</span>`}
               <hr class="group-divider">
               <span class="group-label">— or — separate sensors (always positive)</span>
               ${this._entitySelectRow(this._t('editor.sensor_battery_charge', 'Battery Charge Power'), 'entities.battery_charge_power', powerIds('entities.battery_charge_power'), this._t('editor.placeholder_sensor', '-- select sensor --'))}
@@ -5182,6 +8732,8 @@
               <input data-path="ev2_label" value="${this._escapeHtml(cfg.ev2_label || '')}">
               <label>${this._t('editor.field_heat_pump_label', 'Heat pump label')}</label>
               <input data-path="heat_pump_label" value="${this._escapeHtml(cfg.heat_pump_label || '')}">
+              <label>Battery label</label>
+              <input data-path="battery_label" value="${this._escapeHtml(cfg.battery_label || '')}" placeholder="Battery">
               <label>Roof Array A label</label>
               <input data-path="roof_a_label" value="${this._escapeHtml(cfg.roof_a_label || 'ARRAY A')}">
               <label>Roof Array B label</label>
@@ -5189,10 +8741,23 @@
             </div>
           </div>
 
+          <div class="block">
+            <h4>Tap actions</h4>
+            <div class="grid">
+              <span class="hint">Off until you choose an action. More-info opens the sensor. Navigate can open a Bubble Card or another dashboard. Changing an action turns on the new layout options.</span>
+              ${this._nodeTapEditorRows(cfg)}
+            </div>
+          </div>
+
           <!-- ⑫ Background -->
           <div class="block">
             <h4>${this._t('editor.section_dynamic_bg', 'Background')}</h4>
             <div class="grid">
+              <label>${this._t('editor.field_scene_style', 'House pictures')}</label>
+              <select data-path="scene_style">
+                <option value="classic" ${resolveSceneStyle(cfg) === 'classic' ? 'selected' : ''}>${this._t('editor.scene_style_classic', 'Original house')}</option>
+                <option value="photoreal" ${resolveSceneStyle(cfg) === 'photoreal' ? 'selected' : ''}>${this._t('editor.scene_style_photoreal', 'Sample house (optional)')}</option>
+              </select>
               <label>${this._t('editor.field_background', 'Background URL')}</label>
               <input data-path="background" value="${cfg.background || ''}">
               <label>${this._t('editor.field_background_base', 'Background Assets Base (auto)')}</label>
@@ -5271,82 +8836,10 @@
 
       this.shadowRoot.querySelectorAll('button[data-open-position-editor]').forEach((button) => {
         button.addEventListener('click', () => {
+          this._editorLayers = { nodes: true, labels: true, guides: false };
+          this._editorVisiblePaths = new Set(this._positionWiringPathIds());
           this._positionEditorOpen = true;
           this._render();
-        });
-      });
-
-      this.shadowRoot.querySelectorAll('button[data-close-position-editor]').forEach((button) => {
-        button.addEventListener('click', () => {
-          this._flushEditorUpdate();
-          this._positionEditorOpen = false;
-          this._render();
-        });
-      });
-
-      this.shadowRoot.querySelectorAll('button[data-copy-positions]').forEach((button) => {
-        button.addEventListener('click', () => {
-          const target = button.dataset.positionTarget;
-          const sourceSelect = button.parentElement?.querySelector('select[data-position-copy-source]');
-          const source = sourceSelect?.value;
-          if (!source || !target || source === target) return;
-          this._copyScenePositions(source, target);
-          this._render();
-        });
-      });
-
-      this.shadowRoot.querySelectorAll('button[data-toggle-all-paths]').forEach((button) => {
-        button.addEventListener('click', () => {
-          this._showAllPaths = !this._showAllPaths;
-          this._render();
-        });
-      });
-
-      this.shadowRoot.querySelectorAll('select[data-position-scene]').forEach((positionSceneSelect) => {
-        positionSceneSelect.addEventListener('focus', () => {
-          this._editingPath = 'position-scene';
-        });
-        positionSceneSelect.addEventListener('change', () => {
-          this._flushEditorUpdate();
-          this._positionSceneKey = positionSceneSelect.value;
-          this._editingPath = '';
-          this._render();
-        });
-        positionSceneSelect.addEventListener('blur', () => {
-          this._editingPath = '';
-        });
-      });
-
-      this.shadowRoot.querySelectorAll('svg[data-position-preview-svg]').forEach((positionPreviewSvg) => {
-        positionPreviewSvg.addEventListener('pointerdown', (event) => this._beginPositionDrag(event));
-        positionPreviewSvg.addEventListener('pointermove', (event) => this._movePositionDrag(event));
-        positionPreviewSvg.addEventListener('pointerup', (event) => this._endPositionDrag(event));
-        positionPreviewSvg.addEventListener('pointercancel', (event) => this._endPositionDrag(event));
-      });
-
-      this.shadowRoot.querySelectorAll('input[data-position-path]').forEach((el) => {
-        const path = el.dataset.positionPath;
-        el.addEventListener('focus', () => {
-          this._editingPath = `position:${path}`;
-        });
-        el.addEventListener('input', () => {
-          const change = {
-            componentKey: el.dataset.positionComponent,
-            attr: el.dataset.positionAttr,
-            value: safeNum(el.value, 0)
-          };
-          const changes = this._positionLinkedChanges(
-            el.dataset.positionSceneKey,
-            change.componentKey,
-            change.attr,
-            change.value
-          );
-          this._queueScenePositionChanges(el.dataset.positionSceneKey, changes);
-          this._updatePositionPreviewDom(el.dataset.positionSceneKey, changes);
-        });
-        el.addEventListener('blur', () => {
-          this._editingPath = '';
-          this._flushEditorUpdate();
         });
       });
 
@@ -5360,7 +8853,7 @@
           if (el.type === 'checkbox') {
             return el.checked;
           }
-          if (el.type === 'number') {
+          if (el.type === 'number' || el.type === 'range') {
             return safeNum(el.value, 0);
           }
           return el.value;
@@ -5398,24 +8891,46 @@
           }
         });
       });
+
+      this.shadowRoot.querySelectorAll('[data-water-tank-field]').forEach((el) => {
+        const field = el.dataset.waterTankField;
+        if (!field) return;
+        const eventName = this._editorCommitEvent(el);
+        el.addEventListener('focus', () => {
+          this._editingPath = `water-tank:${field}`;
+        });
+        el.addEventListener('blur', () => {
+          this._editingPath = '';
+          this._flushEditorUpdate();
+        });
+        el.addEventListener(eventName, () => {
+          const value = el.type === 'number' ? safeNum(el.value, 0) : el.value;
+          this._updateWaterTankField(field, value);
+        });
+      });
+
       this._lastRenderedHass = this._hass;
       this._pendingEditorRender = false;
     }
   }
 
-  if (!customElements.get(CARD_TYPE)) {
-    customElements.define(CARD_TYPE, EnergyFlowProCard);
+  // A custom-element constructor can only be registered once. Aliases get a
+  // thin subclass so the old dashboard type keeps working.
+  function defineCard(name, Base) {
+    if (customElements.get(name)) return;
+    customElements.define(name, name === Base.name ? Base : class extends Base {});
   }
-  if (!customElements.get('tesla-style-energy-flow-editor')) {
-    customElements.define('tesla-style-energy-flow-editor', EnergyFlowProCardEditor);
-  }
+  defineCard(CARD_TYPE, EnergyFlowProCard);
+  CARD_ALIASES.forEach((name) => defineCard(name, EnergyFlowProCard));
+  defineCard(`${CARD_TYPE}-editor`, EnergyFlowProCardEditor);
+  CARD_ALIASES.forEach((name) => defineCard(`${name}-editor`, EnergyFlowProCardEditor));
 
   window.customCards = window.customCards || [];
   if (!window.customCards.find((c) => c.type === CARD_TYPE)) {
     window.customCards.push({
       type: CARD_TYPE,
       name: 'Tesla Style Energy Flow',
-      description: 'Flow card with background, configurable entities, and color logic.'
+      description: 'Energy flow card with a house scene, draggable layout, and per-wire colours.'
     });
   }
 })();
