@@ -40,10 +40,10 @@ http.createServer((req, res) => {
   if (urlPath === '/') urlPath = '/dev/preview.html';
 
   const filePath = path.resolve(ROOT, `.${urlPath}`);
-  const relativePath = path.relative(ROOT, filePath);
+  const relativePath = path.relative(ROOT, filePath).split(path.sep).join('/');
   const allowed = relativePath === 'dev/preview.html' ||
     relativePath === 'dist/tesla-style-energy-flow.js' ||
-    relativePath.startsWith(`dist${path.sep}backgrounds${path.sep}`);
+    relativePath.startsWith('dist/backgrounds/');
   if (!allowed || relativePath.split(path.sep).some((part) => part.startsWith('.'))) {
     res.writeHead(403);
     res.end('forbidden');
@@ -56,7 +56,7 @@ http.createServer((req, res) => {
       res.end('404 — not found: ' + urlPath);
       return;
     }
-    if (path.relative(REAL_ROOT, realPath) !== relativePath) {
+    if (path.relative(REAL_ROOT, realPath).split(path.sep).join('/') !== relativePath) {
       res.writeHead(403);
       res.end('forbidden');
       return;

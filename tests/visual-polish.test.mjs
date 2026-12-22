@@ -189,20 +189,20 @@ assert.match(
 
 assert.match(
   source,
-  /const POSITION_EDITOR_NODE_ORIGINS = Object\.freeze\(\{[\s\S]*solar: Object\.freeze\(\{ x: 286, y: 155 \}\)[\s\S]*grid: Object\.freeze\(\{ x: 448, y: 336 \}\)[\s\S]*load: Object\.freeze\(\{ x: 465, y: 247 \}\)[\s\S]*battery: Object\.freeze\(\{ x: 314, y: 330 \}\)[\s\S]*ev: Object\.freeze\(\{ x: 184, y: 332 \}\)[\s\S]*ev2: Object\.freeze\(\{ x: 106, y: 316 \}\)[\s\S]*\}\);/,
-  'visual position preview should know the SVG node origins for fixed and EV scene coordinate updates'
+  /const POSITION_EDITOR_NODE_ORIGINS = Object\.freeze\(\{[\s\S]*solar: Object\.freeze\(\{ x: 392, y: 200 \}\)[\s\S]*grid: Object\.freeze\(\{ x: 500, y: 355 \}\)[\s\S]*load: Object\.freeze\(\{ x: 160, y: 250 \}\)[\s\S]*battery: Object\.freeze\(\{ x: 392, y: 338 \}\)[\s\S]*ev: Object\.freeze\(\{ x: 155, y: 375 \}\)[\s\S]*ev2: Object\.freeze\(\{ x: 470, y: 368 \}\)[\s\S]*\}\);/,
+  'visual position preview should know the SVG node origins for the sample house'
 );
 
 assert.match(
   source,
-  /_positionEditorGroups\(sceneKey\) \{[\s\S]*group\.scene === 'charging'[\s\S]*sceneKey\.includes\('charging'\)[\s\S]*group\.scene === 'dual_charging'[\s\S]*sceneKey\.includes\('dual_charging'\)/,
-  'visual editor should show EV markers only for charging scenes where those markers are relevant'
+  /_positionEditorGroups\(sceneKey\) \{[\s\S]*Always offer the car slot in the editor[\s\S]*group\.node === 'ev'[\s\S]*group\.node === 'ev2'/,
+  'visual editor always offers configured car slots, including on idle scenes'
 );
 
 assert.match(
   source,
-  /_positionPreviewSvg\(sceneKey\) \{[\s\S]*<svg class="position-preview-svg"[\s\S]*data-position-preview-svg[\s\S]*viewBox="0 0 600 460"/,
-  'visual editor should render an SVG preview for visual position tuning'
+  /_positionPreviewSvg\(sceneKey\) \{[\s\S]*<svg class="position-preview-svg"[\s\S]*data-position-preview-svg[\s\S]*viewBox="\$\{vb\.x\} \$\{vb\.y\} \$\{vb\.width\} \$\{vb\.height\}"/,
+  'visual editor should render an SVG preview with a camera viewBox for position tuning'
 );
 
 assert.match(
@@ -231,8 +231,8 @@ assert.match(
 
 assert.match(
   source,
-  /\.position-editor-panel \{[\s\S]*width: 100%;[\s\S]*max-width: min\(1180px, calc\(100vw - 32px\)\);[\s\S]*overflow: hidden;[\s\S]*box-sizing: border-box;/,
-  'position editor popup should keep its panel bounded inside the available container and viewport'
+  /\.position-editor-panel \{[\s\S]*width: 100%;[\s\S]*max-width: none;[\s\S]*overflow: hidden;[\s\S]*box-sizing: border-box;/,
+  'position editor fills the card editor column instead of a capped popup width'
 );
 
 assert.match(
@@ -243,8 +243,8 @@ assert.match(
 
 assert.match(
   source,
-  /\.position-editor-workspace \{[\s\S]*display: flex;[\s\S]*flex-direction: column;[\s\S]*overflow: auto;/,
-  'position editor workspace should stack preview and controls in normal flow so they cannot overlap'
+  /\.position-editor-workspace \{[\s\S]*display: grid;[\s\S]*overflow: hidden;/,
+  'position editor workspace should grid the preview and controls so they cannot overlap'
 );
 
 assert.match(
@@ -267,8 +267,14 @@ assert.match(
 
 assert.match(
   source,
-  /this\._positionEditorOpen = true;[\s\S]*this\._render\(\);[\s\S]*this\._positionEditorOpen = false;[\s\S]*this\._render\(\);/,
-  'visual position editor popup should have open and close event handlers'
+  /data-open-position-editor[\s\S]*this\._positionEditorOpen = true;[\s\S]*this\._render\(\);/,
+  'visual position editor should open from the Edit visually button'
+);
+
+assert.match(
+  source,
+  /data-close-position-editor[\s\S]*this\._positionEditorOpen = false;[\s\S]*this\._render\(\);/,
+  'visual position editor should close and re-render the card editor'
 );
 
 assert.match(
@@ -285,7 +291,7 @@ assert.match(
 
 assert.match(
   source,
-  /_positionPointerPoint\(event, svg\) \{[\s\S]*createSVGPoint[\s\S]*matrixTransform[\s\S]*getScreenCTM\(\)\.inverse\(\)/,
+  /_positionPointerPoint\(event, svg\) \{[\s\S]*getBoundingClientRect\(\)[\s\S]*viewBox\.baseVal[\s\S]*clientX[\s\S]*clientY/,
   'visual editor drag handling should convert pointer positions into SVG coordinates'
 );
 
@@ -303,13 +309,13 @@ assert.match(
 
 assert.match(
   source,
-  /_positionGuideDragValues\(sceneKey, componentKey, endpoint\) \{[\s\S]*attr: `y\$\{endpoint\}`/,
-  'dragging a guide endpoint should only change its y coordinate so guide lines stay vertical'
+  /_positionGuideDragValues\(sceneKey, componentKey, endpoint\) \{[\s\S]*attr: `x\$\{endpoint\}`[\s\S]*attr: `y\$\{endpoint\}`/,
+  'dragging a guide endpoint should move that end in both x and y'
 );
 
 assert.match(
   source,
-  /_movePositionDrag\(event\) \{[\s\S]*const changes = this\._positionDrag\.values\.map[\s\S]*this\._queueScenePositionChanges\(sceneKey, changes\)[\s\S]*this\._updatePositionPreviewDom\(sceneKey, changes\)/,
+  /_movePositionDrag\(event\) \{[\s\S]*this\._queueScenePositionChanges\(sceneKey, changes\)[\s\S]*this\._updatePositionPreviewDom\(sceneKey, changes\)/,
   'visual editor should update scene_component_map and the preview DOM while dragging'
 );
 
@@ -363,7 +369,7 @@ assert.match(
 
 assert.match(
   source,
-  /<rect class="flow-sky-dim" x="0" y="0" width="600" height="260"><\/rect>/,
+  /<rect class="flow-sky-dim" x="0" y="0" width="\$\{designW\}" height="\$\{designH \* 0\.565\}"><\/rect>/,
   'the SVG should include a sky dimming layer so text remains readable on bright backgrounds'
 );
 
@@ -402,54 +408,44 @@ assert.match(
 
 assert.match(
   source,
-  /id="heat-pump-icon" href="\$\{joinAsset\(cfg\.background_asset_base, 'heat_pump_icon_day\.png'\)\}"/,
-  'the card template should render a heat pump sprite icon sourced from background_asset_base'
+  /id="heat-pump-icon" href="\$\{joinAsset\(heatPumpIconBase\(cfg\.background_asset_base\), 'heat_pump_icon_day\.png'\)\}"/,
+  'the card template should render a heat pump sprite icon sourced from the shared icon folder'
 );
 
 assert.match(
   source,
-  /_setHeatPumpIcon\(joinAsset\(cfg\.background_asset_base, heatPumpIconFile\)\)/,
+  /_setHeatPumpIcon\(joinAsset\(heatPumpIconBase\(cfg\.background_asset_base\), heatPumpIconFile\)\)/,
   'the heat pump icon should switch between day/rain/night variants based on scene period and weather'
 );
 
-// The dual-charging renders are 1376x768 with a wider camera (vs 1536x1024 for
-// every other scene), so the heat pump needs a scene-specific origin and feed
-// line there — otherwise the sprite lands mid-driveway and its line starts at
-// the battery instead of the distribution box.
+// The sample house uses one camera for every scene, so one heat-pump origin
+// and one feed line cover the full set. Per-scene overrides stay available.
 assert.match(
   source,
-  /const HEAT_PUMP_SCENE_ORIGINS = Object\.freeze\(\{/,
-  'heat pump should support per-scene origins'
+  /const HEAT_PUMP_SCENE_ORIGINS = Object\.freeze\(\{\}\);/,
+  'heat pump scene origins stay empty while every shipped scene shares one camera'
 );
-
-for (const scene of [
-  'scene_day_clear_dual_charging.png',
-  'scene_day_rain_dual_charging.png',
-  'scene_night_clear_dual_charging.png',
-  'scene_night_rain_dual_charging.png'
-]) {
-  assert.match(
-    source,
-    new RegExp(`'${scene.replace(/\./g, '\.')}': HEAT_PUMP_DUAL_ORIGIN`),
-    `${scene} should use the dual-charging heat pump origin`
-  );
-}
 
 assert.match(
   source,
-  /heatPumpNodeGroup\.setAttribute\('transform', hpTransform\)/,
-  'the card should apply the scene-specific heat pump origin at render time'
+  /const HEAT_PUMP_DEFAULT_ORIGIN = POSITION_EDITOR_NODE_ORIGINS\['heat-pump'\];/,
+  'heat pump falls back to the shared sample-house origin'
 );
 
-{
-  // Every scene whose camera differs from the default framing needs its own
-  // line-heat-pump, or the feed line starts in the wrong place. Only the three
-  // scenes that share the default camera (day_clear_idle, day_clear_charging,
-  // night_clear_idle) fall through to DEFAULT_CONFIG.paths.
-  const sceneBlocks = source.match(/'line-junction-home-load': '[^']*',\s*\n\s*'line-heat-pump': '[^']*'/g) || [];
-  assert.equal(
-    sceneBlocks.length,
-    9,
-    `expected 9 scene-specific heat pump lines (12 scenes minus the 3 sharing the default camera), found ${sceneBlocks.length}`
-  );
-}
+assert.match(
+  source,
+  /function heatPumpOrigin\(sceneKey, config\) \{[\s\S]*layout\.heatPumpSceneOrigins\[sceneKey\] \|\| layout\.heatPumpDefaultOrigin/,
+  'heat pump origin resolution still accepts per-scene overrides'
+);
+
+assert.match(
+  source,
+  /_applySceneNodeOrigins\(layoutHref\)/,
+  'the card applies scene node origins, including the heat pump, at render time'
+);
+
+assert.match(
+  source,
+  /'line-heat-pump': 'M 426 322 L 460 348'/,
+  'the shared house layout includes the heat pump feed to the outdoor unit'
+);

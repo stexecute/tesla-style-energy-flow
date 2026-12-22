@@ -110,7 +110,9 @@ for (const scene of sceneFiles) {
 
 const modeCard = new Card();
 modeCard.setConfig({ language: 'en' });
-assert.match(modeCard._defaultBackgroundMap().day_clear_idle, /scene_day_clear_idle\.png$/);
+assert.equal(modeCard._config.scene_style, 'classic');
+assert.match(modeCard._defaultBackgroundMap().day_clear_idle, /\/backgrounds\/scene_day_clear_idle\.png$/);
+assert.doesNotMatch(modeCard._defaultBackgroundMap().day_clear_idle, /photoreal/);
 assert.equal(modeCard._sceneFlowPathMap()['scene_day_clear_idle.png']['line-solar-load'],
   'M 351 292 L 352 338 L 352 338');
 // Every derived guide drops vertically and sits centred under its text, with
@@ -187,3 +189,51 @@ assert.match(editor._positionPreviewSvg('scene_day_clear_idle.png'), /position-p
 assert.match(editor._positionPreviewSvg('scene_day_rain_idle.png'), /position-preview-heat-pump-icon" href="[^\"]*heat_pump_icon_rain\.png" x="398" y="304"/);
 assert.match(editor._positionPreviewSvg('scene_night_clear_dual_charging.png'), /position-preview-heat-pump-icon" href="[^\"]*heat_pump_icon_rain\.png" x="460" y="311"/);
 assert.match(editor._positionPreviewFlowPaths('scene_day_clear_idle.png'), /M 346 287 Q 349 289 351 295 L 352 338/);
+assert.equal(modeCard._initialPathProfile()['line-solar-load'], 'M 346 287 Q 349 289 351 295 L 352 338');
+
+for (const scene of sceneFiles) {
+  assert.ok(fs.existsSync(path.join(backgrounds, 'photoreal', `scene_${scene}.png`)), `${scene} sample picture exists`);
+  assert.ok(fs.existsSync(path.join(backgrounds, 'photoreal', `scene_${scene}_heat_pump.png`)), `${scene} sample heat pump picture exists`);
+}
+const sample = new Card();
+sample.setConfig({
+  language: 'en',
+  scene_style: 'photoreal',
+  background_asset_base: `${'/local/community/tesla-style-energy-flow/backgrounds'}/photoreal`,
+  background: '/local/community/tesla-style-energy-flow/backgrounds/photoreal/scene_day_clear_idle.png'
+});
+assert.equal(sample._config.background_asset_base, `${base}/photoreal`);
+assert.match(sample._defaultBackgroundMap().day_clear_idle, /\/backgrounds\/photoreal\/scene_day_clear_idle\.png$/);
+assert.equal(sample._sceneFlowPathMap()['scene_day_clear_idle.png']['line-solar-load'],
+  'M 392 200 L 426 322');
+assert.equal(sample._initialPathProfile()['line-solar-load'], 'M 426 322 L 392 200');
+const sampleLocal = new Card();
+sampleLocal.setConfig({
+  language: 'en',
+  scene_style: 'photoreal',
+  background_asset_base: '../dist/backgrounds/photoreal',
+  background: '../dist/backgrounds/photoreal/scene_day_clear_idle.png'
+});
+assert.equal(sampleLocal._initialPathProfile()['line-solar-load'], 'M 426 322 L 392 200');
+assert.equal(sample._config.paths.line_solar_load, 'M 392 200 L 426 322');
+assert.equal(sample._config.scene_frame_height, 450);
+const custom = new Card();
+custom.setConfig({
+  language: 'en',
+  background: '/local/my-house/scene_day_clear_idle.png',
+  background_asset_base: '/local/my-house',
+  background_map: { day_clear_idle: '/local/my-house/day.png' }
+});
+assert.equal(custom._config.scene_style, 'classic');
+assert.equal(custom._config.background, '/local/my-house/scene_day_clear_idle.png');
+assert.equal(custom._config.background_asset_base, '/local/my-house');
+custom._hass = { states: { 'sun.sun': { state: 'above_horizon' } } };
+assert.equal(custom._computeBackground(false, false, 'sunny'), '/local/my-house/day.png');
+const keptPaths = new Card();
+keptPaths.setConfig({
+  language: 'en',
+  background_asset_base: '/local/my-house',
+  paths: { line_solar_load: 'M 10 10 L 20 20' }
+});
+assert.equal(keptPaths._config.paths.line_solar_load, 'M 10 10 L 20 20');
+assert.equal(keptPaths._config.scene_style, 'classic');
