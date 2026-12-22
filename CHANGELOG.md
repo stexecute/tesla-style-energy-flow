@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.40.1 - 2026-12-22
+
+- Restores the card from 0.3.32. Release `v0.40` shipped a reworked wiring model (one always-coloured cable per device with a faint moving pulse), a photoreal sample house, and a `scene_style` option; the flow lines were harder to read (#57), so all of it is withdrawn
+- Flow lines are back to the moving bright edge with a fading tail, with separate solar-to-grid, solar-to-battery, and grid-to-battery routes
+- The original house pictures and stock positions are back. Options that only existed in `v0.40` (`scene_style`, `wire_colors`, `node_actions`, `scene_overlays`, `scene_frame_height`, `scene_pad_top`, `scene_pad_bottom`, `show_heat_pump_icon`) are ignored and can be removed from the YAML
+- For manual installs, copy the complete `dist/backgrounds/` directory again; the `photoreal/` subfolder and `overlays/` are no longer used
+
 ## 0.3.32 - 2026-10-24
 
 - The EV line stays yellow when the car charges from solar alone; green now requires the battery to contribute. Solar with a small grid contribution and no battery stays yellow instead of turning green (#45)
